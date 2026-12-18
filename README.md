@@ -1,50 +1,82 @@
-# Welcome to your Expo app 👋
+# CSD — Car Sound Diagnosis (Mobile)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A React Native / Expo app that lets drivers record a sound their car is making and get a likely diagnosis, an explanation, other possible causes, and suggested next steps.
 
-## Get started
+> **Status: UI prototype (v0.1).** All screens are built, but recording, authentication, and diagnosis are not wired up yet. History and analysis results use hardcoded mock data.
 
-1. Install dependencies
+## Tech stack
 
-   ```bash
-   npm install
-   ```
+- [Expo](https://expo.dev) SDK 54, React Native 0.81, React 19 (new architecture + React Compiler enabled)
+- [expo-router](https://docs.expo.dev/router/introduction) for file-based navigation (typed routes)
+- react-native-reanimated, react-native-svg, lucide-react-native icons
+- Inter font via `@expo-google-fonts/inter`
+- `react-native-audio-recorder-player` (installed, not yet integrated)
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting started
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+From the Expo CLI you can open the app in Expo Go, an Android emulator, an iOS simulator, or a [development build](https://docs.expo.dev/develop/development-builds/introduction/).
 
-## Learn more
+| Script            | Description                    |
+| ----------------- | ------------------------------ |
+| `npm start`       | Start the Expo dev server      |
+| `npm run android` | Start and open on Android      |
+| `npm run ios`     | Start and open on iOS          |
+| `npm run web`     | Start and open in the browser  |
+| `npm run lint`    | Run ESLint (`expo lint`)       |
 
-To learn more about developing your project with Expo, look at the following resources:
+## Project structure
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+app/                  # Routes (expo-router). Thin wrappers that render screens from src/screens
+  _layout.tsx         # Root stack; loads fonts once and hides the splash screen
+  index.tsx           # Splash
+  (tabs)/index.tsx    # Home (tab bar hidden)
+  history.tsx         # Past recordings
+  analysis.tsx        # Diagnosis report for a recording
+  sign-in.tsx / sign-up.tsx
+src/
+  screens/            # Screen implementations (Splash, Home, History, Analysis, SignIn, SignUp)
+  components/         # Reusable UI (Button, Input, AppText, HomeHeader, HomeBottomBar,
+                      # RecordButton, CircularProgress, Spectrogram, Waveform, ...)
+  theme/              # Design tokens: colors, fonts, typography, spacing, radius, shadow
+assets/images/        # App icons, splash and home illustrations
+```
 
-## Join the community
+Imports use the `@/` alias, which maps to the repo root (e.g. `@/src/theme`).
 
-Join our community of developers creating universal apps.
+## App flow
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+Splash ──Get Started──▶ Home ──History──▶ History ──tap row──▶ Analysis
+   │                     │
+   └──Sign In──▶ Sign In ◀──Logout──┘
+                   ▲ │
+                   │ ▼
+                 Sign Up
+```
+
+- **Home**: greeting header, illustration, and a floating dock with History / Record / Logout.
+- **History**: filterable list of past recordings with status indicators.
+- **Analysis**: spectrogram/waveform view, most likely cause with confidence, explanation, other possibilities, and recommended actions.
+
+## Theming
+
+Shared design tokens live in `src/theme` and are exported from `src/theme/index.ts`. The primary brand color is teal (`#0F98A8`). Use the theme tokens instead of hardcoded values in new components.
+
+## Roadmap
+
+- [ ] Audio recording from the Record button
+- [ ] Backend integration for sound analysis
+- [ ] Real authentication and session handling
+- [ ] Load Analysis data from the selected recording (route params are passed but not yet used)
+- [ ] Persist recording history
+- [ ] Remove leftover Expo template files (`app/(tabs)/explore.tsx`, `app/modal.tsx`, `constants/theme.ts`, unused starter components)
+
+## Change log
+
+See [`AI_CHANGE_LOG.md`](AI_CHANGE_LOG.md) for a detailed history of the design and implementation changes.
