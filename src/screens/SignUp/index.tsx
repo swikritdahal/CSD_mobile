@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TextInputProps,
   View,
 } from "react-native";
 import { router } from "expo-router";
@@ -14,15 +15,127 @@ import { ChevronLeft } from "lucide-react-native";
 import Button from "@/src/components/Button";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 
+type FieldName = "fullName" | "email" | "phone" | "password" | "confirmPassword";
+
+type SignUpValues = Record<FieldName, string>;
+
+type SignUpErrors = Partial<Record<FieldName, string>>;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+
+// Accepts 10-digit US numbers, optionally prefixed with country code 1,
+// ignoring formatting characters like spaces, dashes, dots, and parentheses.
+function isValidUSPhone(value: string) {
+  if (!/^[\d\s().+-]+$/.test(value)) return false;
+  const digits = value.replace(/\D/g, "");
+  return digits.length === 10 || (digits.length === 11 && digits[0] === "1");
+}
+
+function validate(values: SignUpValues): SignUpErrors {
+  const errors: SignUpErrors = {};
+  const fullName = values.fullName.trim();
+  const email = values.email.trim();
+  const phone = values.phone.trim();
+
+  if (!fullName) {
+    errors.fullName = "Name is required.";
+  }
+
+  if (!email && !phone) {
+    errors.email = "Enter an email or a phone number.";
+    errors.phone = "Enter an email or a phone number.";
+  } else {
+    if (email && !EMAIL_REGEX.test(email)) {
+      errors.email = "Enter a valid email address.";
+    }
+    if (phone && !isValidUSPhone(phone)) {
+      errors.phone = "Enter a valid 10-digit US phone number.";
+    }
+  }
+
+  if (!values.password) {
+    errors.password = "Password is required.";
+  } else if (values.password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = "Please confirm your password.";
+  } else if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  return errors;
+}
+
+interface FormFieldProps extends TextInputProps {
+  label: string;
+  error?: string;
+  focused: boolean;
+}
+
+function FormField({ label, error, focused, ...inputProps }: FormFieldProps) {
+  return (
+    <View style={styles.fieldContainer}>
+      <Text
+        style={[
+          styles.label,
+          focused && styles.labelActive,
+          !!error && styles.labelError,
+        ]}
+      >
+        {label}
+      </Text>
+      <TextInput
+        style={[
+          styles.input,
+          focused && styles.inputActive,
+          !!error && styles.inputError,
+        ]}
+        placeholderTextColor={colors.text.tertiary}
+        {...inputProps}
+      />
+      {!!error && <Text style={styles.errorText}>{error}</Text>}
+    </View>
+  );
+}
+
 export default function SignUp() {
-  const [fullName, setFullName] = useState("");
-  const [id, setId] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [values, setValues] = useState<SignUpValues>({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [submitted, setSubmitted] = useState(false);
+  const [focusedField, setFocusedField] = useState<FieldName | null>(null);
+
+  // Errors are only shown after the first submit attempt, then update live
+  // as the user edits so each message clears once the field is fixed.
+  const errors = submitted ? validate(values) : {};
+
+  const fieldProps = (name: FieldName) => ({
+    value: values[name],
+    onChangeText: (text: string) =>
+      setValues((prev) => ({ ...prev, [name]: text })),
+    onFocus: () => setFocusedField(name),
+    onBlur: () => setFocusedField(null),
+    focused: focusedField === name,
+    error: errors[name],
+  });
 
   const handleSignUp = () => {
-    console.log("Sign up:", { fullName, id, password, confirmPassword });
+    setSubmitted(true);
+    if (Object.keys(validate(values)).length > 0) return;
+
+    console.log("Sign up:", {
+      fullName: values.fullName.trim(),
+      email: values.email.trim() || undefined,
+      phone: values.phone.trim() || undefined,
+      password: values.password,
+    });
   };
 
   return (
@@ -36,6 +149,7 @@ export default function SignUp() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.logoContainer}>
           <Text style={styles.logoText}>CSD</Text>
@@ -49,102 +163,56 @@ export default function SignUp() {
         </View>
 
         <View style={styles.form}>
-          <View style={styles.fieldContainer}>
-            <Text
-              style={[
-                styles.label,
-                focusedField === "fullName" && styles.labelActive,
-              ]}
-            >
-              Name
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                focusedField === "fullName" && styles.inputActive,
-              ]}
-              placeholder="Enter your full name"
-              placeholderTextColor={colors.text.tertiary}
-              value={fullName}
-              onChangeText={setFullName}
-              onFocus={() => setFocusedField("fullName")}
-              onBlur={() => setFocusedField(null)}
-              autoCapitalize="words"
-            />
-          </View>
+          <FormField
+            label="Name"
+            placeholder="Enter your full name"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            {...fieldProps("fullName")}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text
-              style={[
-                styles.label,
-                focusedField === "id" && styles.labelActive,
-              ]}
-            >
-              ID
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                focusedField === "id" && styles.inputActive,
-              ]}
-              placeholder="Email or mobile number (US)"
-              placeholderTextColor={colors.text.tertiary}
-              value={id}
-              onChangeText={setId}
-              onFocus={() => setFocusedField("id")}
-              onBlur={() => setFocusedField(null)}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-          </View>
+          <FormField
+            label="Email"
+            placeholder="Enter your email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            {...fieldProps("email")}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text
-              style={[
-                styles.label,
-                focusedField === "password" && styles.labelActive,
-              ]}
-            >
-              Password
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                focusedField === "password" && styles.inputActive,
-              ]}
-              placeholder="Create a password"
-              placeholderTextColor={colors.text.tertiary}
-              value={password}
-              onChangeText={setPassword}
-              onFocus={() => setFocusedField("password")}
-              onBlur={() => setFocusedField(null)}
-              secureTextEntry
-            />
-          </View>
+          <FormField
+            label="Phone"
+            placeholder="Enter your mobile number (US)"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            {...fieldProps("phone")}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text
-              style={[
-                styles.label,
-                focusedField === "confirmPassword" && styles.labelActive,
-              ]}
-            >
-              Confirm Password
-            </Text>
-            <TextInput
-              style={[
-                styles.input,
-                focusedField === "confirmPassword" && styles.inputActive,
-              ]}
-              placeholder="Re-enter your password"
-              placeholderTextColor={colors.text.tertiary}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              onFocus={() => setFocusedField("confirmPassword")}
-              onBlur={() => setFocusedField(null)}
-              secureTextEntry
-            />
-          </View>
+          <Text style={styles.hint}>
+            Provide at least an email or a phone number.
+          </Text>
+
+          <FormField
+            label="Password"
+            placeholder="Create a password"
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            {...fieldProps("password")}
+          />
+
+          <FormField
+            label="Confirm Password"
+            placeholder="Re-enter your password"
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            {...fieldProps("confirmPassword")}
+          />
         </View>
 
         <Button title="Sign Up" onPress={handleSignUp} />
@@ -251,6 +319,27 @@ const styles = StyleSheet.create({
   inputActive: {
     borderColor: colors.primary,
     backgroundColor: `${colors.primary}06`,
+  },
+
+  labelError: {
+    color: colors.error,
+  },
+
+  inputError: {
+    borderColor: colors.error,
+  },
+
+  errorText: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    color: colors.error,
+  },
+
+  hint: {
+    fontFamily: fontFamilies.italic,
+    fontSize: 12,
+    color: colors.text.tertiary,
+    marginTop: -spacing.xs,
   },
 
   footer: {
