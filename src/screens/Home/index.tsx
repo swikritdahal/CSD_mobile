@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -13,9 +13,13 @@ import HomeBottomBar from "@/src/components/HomeBottomBar";
 import HomeHeader from "@/src/components/HomeHeader";
 import RecordingPopup from "@/src/components/RecordingPopup";
 import RecordingScene from "@/src/components/RecordingScene";
+import { useAnalysis } from "@/src/hooks/useAnalysis";
 import { useCarRecorder } from "@/src/hooks/useCarRecorder";
+import Analyzing from "@/src/screens/Analyzing";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 import { formatDuration } from "@/src/utils/formatDuration";
+
+const HANDOVER_MS = 600;
 
 export default function Home() {
   const { record } = useLocalSearchParams<{ record?: string }>();
@@ -29,6 +33,29 @@ export default function Home() {
     stop,
     discard,
   } = useCarRecorder();
+
+  const { status: analysisStatus, result, analyze, reset } = useAnalysis();
+  const handoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (handoverTimer.current) clearTimeout(handoverTimer.current);
+    },
+    [],
+  );
+
+  const handleFinished = useCallback(() => {
+    if (!result) return;
+    router.push({
+      pathname: "/analysis",
+      params: { id: result.id, reveal: "1" },
+    });
+    // The finished loader stays up until the report has faded in, so Home doesn't flash between them.
+    handoverTimer.current = setTimeout(() => {
+      discard();
+      reset();
+    }, HANDOVER_MS);
+  }, [result, discard, reset]);
 
   // The record button on History opens Home with this param.
   useEffect(() => {
@@ -48,12 +75,6 @@ export default function Home() {
   const handleRecordAgain = () => {
     discard();
     start();
-  };
-
-  // TODO: upload the recording once the analysis API is connected. Analysis shows mock data until then.
-  const handleRequestAnalysis = () => {
-    discard();
-    router.push("/analysis");
   };
 
   const renderMessage = () => {
@@ -96,6 +117,18 @@ export default function Home() {
     );
   };
 
+  // Rendered in place of Home, so the recording is still here after a cancel or a failure.
+  if (recording && analysisStatus !== "idle") {
+    return (
+      <Analyzing
+        status={analysisStatus}
+        onRetry={() => analyze(recording)}
+        onCancel={reset}
+        onFinished={handleFinished}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -126,7 +159,7 @@ export default function Home() {
       {recording && (
         <RecordingPopup
           recording={recording}
-          onRequestAnalysis={handleRequestAnalysis}
+          onRequestAnalysis={() => analyze(recording)}
           onRecordAgain={handleRecordAgain}
           onDiscard={discard}
         />

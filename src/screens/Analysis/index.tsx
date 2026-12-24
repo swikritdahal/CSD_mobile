@@ -9,7 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react-native";
 
 import CircularProgress from "@/src/components/CircularProgress";
+import Reveal from "@/src/components/Reveal";
 import Spectrogram from "@/src/components/Spectrogram";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 
@@ -57,6 +58,19 @@ const SEVERITY_COLORS = {
   high: colors.error,
 };
 
+// When each part of a new report starts to appear, in ms.
+const REVEAL = {
+  recording: 100,
+  spectrogram: 350,
+  tabs: 700,
+  cause: 850,
+  confidence: 1050,
+  others: 1200,
+  otherItems: 1350,
+  end: 2100,
+};
+const REVEAL_ITEM_STEP = 90;
+
 type Tab = "overview" | "explanation";
 
 function SkeletonBar({
@@ -81,7 +95,7 @@ function SkeletonBar({
           duration: 800,
           useNativeDriver: true,
         }),
-      ])
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -91,7 +105,11 @@ function SkeletonBar({
     <Animated.View
       style={[
         styles.skeletonBar,
-        { width: `${widthPercent}%` as unknown as number, height, opacity: pulseAnim },
+        {
+          width: `${widthPercent}%` as unknown as number,
+          height,
+          opacity: pulseAnim,
+        },
       ]}
     />
   );
@@ -114,6 +132,15 @@ export default function Analysis() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
+  // Only a report that was just generated is revealed; older ones open at once.
+  const { reveal } = useLocalSearchParams<{ reveal?: string }>();
+  const [isRevealing, setIsRevealing] = useState(reveal === "1");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsRevealing(false), REVEAL.end);
+    return () => clearTimeout(timer);
+  }, []);
+
   const spectrogramWidth = screenWidth - spacing.lg * 2 - spacing.md * 2;
   const spectrogramHeight = spectrogramWidth * 0.5;
 
@@ -133,6 +160,7 @@ export default function Analysis() {
 
   const handleTabChange = (tab: Tab) => {
     if (tab === activeTab) return;
+    setIsRevealing(false);
     setIsLoading(true);
     setActiveTab(tab);
     setTimeout(() => setIsLoading(false), 600);
@@ -140,7 +168,7 @@ export default function Analysis() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.header}>
+      <Reveal active={isRevealing} delay={0} style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.text.primary} />
         </Pressable>
@@ -149,14 +177,18 @@ export default function Analysis() {
           <Text style={styles.headerSubtitle}>Detailed diagnosis report</Text>
         </View>
         <View style={styles.headerSpacer} />
-      </View>
+      </Reveal>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Card 1: Spectrogram */}
-        <View style={styles.card}>
+        <Reveal
+          active={isRevealing}
+          delay={REVEAL.recording}
+          style={styles.card}
+        >
           <View style={styles.cardHeader}>
             <View
               style={[
@@ -173,9 +205,7 @@ export default function Analysis() {
             <View style={styles.recordedRow}>
               <View style={styles.recordedInfo}>
                 <Text style={styles.recordedTitle}>Engine idle hum</Text>
-                <Text style={styles.recordedDate}>
-                  12 Jul 2026  •  8:42 PM
-                </Text>
+                <Text style={styles.recordedDate}>12 Jul 2026 • 8:42 PM</Text>
               </View>
               <View style={styles.durationBadge}>
                 <Text style={styles.durationText}>0:15</Text>
@@ -184,22 +214,25 @@ export default function Analysis() {
 
             <View style={styles.divider} />
 
-            <Spectrogram width={spectrogramWidth} height={spectrogramHeight} />
+            <Spectrogram
+              width={spectrogramWidth}
+              height={spectrogramHeight}
+              animated={isRevealing}
+              delay={REVEAL.spectrogram}
+            />
             <View style={styles.axisRow}>
               <Text style={styles.axisLabel}>0s</Text>
               <Text style={styles.axisLabel}>15s</Text>
             </View>
           </View>
-        </View>
+        </Reveal>
 
         {/* Tab Bar */}
-        <View style={styles.tabBar}>
+        <Reveal active={isRevealing} delay={REVEAL.tabs} style={styles.tabBar}>
           <Pressable
             style={[
               styles.tab,
-              activeTab === "overview"
-                ? styles.tabActive
-                : styles.tabInactive,
+              activeTab === "overview" ? styles.tabActive : styles.tabInactive,
             ]}
             onPress={() => handleTabChange("overview")}
           >
@@ -230,10 +263,10 @@ export default function Analysis() {
               Explanation
             </Text>
           </Pressable>
-        </View>
+        </Reveal>
 
         {/* Card 2: Most Likely Cause / Explanation */}
-        <View style={styles.card}>
+        <Reveal active={isRevealing} delay={REVEAL.cause} style={styles.card}>
           {activeTab === "overview" ? (
             <>
               <View style={styles.cardHeader}>
@@ -266,6 +299,8 @@ export default function Analysis() {
                           size={80}
                           strokeWidth={6}
                           color={colors.success}
+                          animated={isRevealing}
+                          delay={REVEAL.confidence}
                         />
                       </View>
                     </View>
@@ -318,10 +353,10 @@ export default function Analysis() {
               </View>
             </>
           )}
-        </View>
+        </Reveal>
 
         {/* Card 3: Other Possibilities / What You Can Do */}
-        <View style={styles.card}>
+        <Reveal active={isRevealing} delay={REVEAL.others} style={styles.card}>
           {activeTab === "overview" ? (
             <>
               <View style={styles.cardHeader}>
@@ -340,43 +375,48 @@ export default function Analysis() {
                 {isLoading ? (
                   <SkeletonContent />
                 ) : (
-                  OTHER_POSSIBILITIES.map((item) => {
+                  OTHER_POSSIBILITIES.map((item, index) => {
                     const isExpanded = expandedItems.has(item.title);
                     const sevColor = SEVERITY_COLORS[item.severity];
 
                     return (
-                      <Pressable
+                      <Reveal
                         key={item.title}
-                        style={styles.accordionItem}
-                        onPress={() => toggleItem(item.title)}
+                        active={isRevealing}
+                        delay={REVEAL.otherItems + index * REVEAL_ITEM_STEP}
                       >
-                        <View style={styles.accordionHeader}>
-                          <View style={styles.accordionLeft}>
-                            <View
+                        <Pressable
+                          style={styles.accordionItem}
+                          onPress={() => toggleItem(item.title)}
+                        >
+                          <View style={styles.accordionHeader}>
+                            <View style={styles.accordionLeft}>
+                              <View
+                                style={[
+                                  styles.severityDot,
+                                  { backgroundColor: sevColor },
+                                ]}
+                              />
+                              <Text style={styles.accordionTitle}>
+                                {item.title}
+                              </Text>
+                            </View>
+                            <ChevronDown
+                              size={18}
+                              color={colors.text.tertiary}
                               style={[
-                                styles.severityDot,
-                                { backgroundColor: sevColor },
+                                styles.chevronIcon,
+                                isExpanded && styles.chevronExpanded,
                               ]}
                             />
-                            <Text style={styles.accordionTitle}>
-                              {item.title}
-                            </Text>
                           </View>
-                          <ChevronDown
-                            size={18}
-                            color={colors.text.tertiary}
-                            style={[
-                              styles.chevronIcon,
-                              isExpanded && styles.chevronExpanded,
-                            ]}
-                          />
-                        </View>
-                        {isExpanded && (
-                          <Text style={styles.accordionDetail}>
-                            {item.detail}
-                          </Text>
-                        )}
-                      </Pressable>
+                          {isExpanded && (
+                            <Text style={styles.accordionDetail}>
+                              {item.detail}
+                            </Text>
+                          )}
+                        </Pressable>
+                      </Reveal>
                     );
                   })
                 )}
@@ -402,14 +442,14 @@ export default function Analysis() {
                 ) : (
                   <Text style={styles.bodyText}>
                     No immediate action is required. Continue with your regular
-                    maintenance schedule and record another session if you notice
-                    any changes in engine sound.
+                    maintenance schedule and record another session if you
+                    notice any changes in engine sound.
                   </Text>
                 )}
               </View>
             </>
           )}
-        </View>
+        </Reveal>
       </ScrollView>
     </SafeAreaView>
   );

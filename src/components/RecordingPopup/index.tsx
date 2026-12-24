@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react-native";
+import { Stethoscope } from "lucide-react-native";
 import React from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -50,7 +50,7 @@ export default function RecordingPopup({
                 accessibilityRole="button"
                 accessibilityLabel="Request analysis"
               >
-                <Sparkles size={20} color={colors.text.inverse} />
+                <Stethoscope size={20} color={colors.text.inverse} />
               </Pressable>
             }
           />

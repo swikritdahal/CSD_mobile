@@ -1,7 +1,20 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedProps,
+  useAnimatedReaction,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from "react-native-reanimated";
+import Svg, { Circle } from "react-native-svg";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { colors, fontFamilies } from "@/src/theme";
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface CircularProgressProps {
   percentage: number;
@@ -9,6 +22,8 @@ interface CircularProgressProps {
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
+  animated?: boolean;
+  delay?: number;
 }
 
 export default function CircularProgress({
@@ -17,109 +32,72 @@ export default function CircularProgress({
   strokeWidth = 6,
   color = colors.success,
   trackColor = colors.surfaceSecondary,
+  animated = false,
+  delay = 0,
 }: CircularProgressProps) {
-  const half = size / 2;
   const clamped = Math.min(Math.max(percentage, 0), 100);
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
 
-  // Right half fills from 0% to 50%
-  // Left half fills from 50% to 100%
-  const rightRotation = clamped <= 50
-    ? (180 - (clamped / 50) * 180)
-    : 0;
-  const leftRotation = clamped > 50
-    ? (180 - ((clamped - 50) / 50) * 180)
-    : 180;
+  const reducedMotion = useReducedMotion();
+  // Fixed at mount, so turning the prop off mid-count doesn't cut it short.
+  const [countsUp] = useState(animated && !reducedMotion);
+  const [shown, setShown] = useState(countsUp ? 0 : clamped);
+  const value = useSharedValue(countsUp ? 0 : clamped);
 
-  const fillRing = (borderColors: [string, string, string, string]) => ({
-    position: "absolute" as const,
-    top: 0,
-    width: size,
-    height: size,
-    borderRadius: half,
-    borderWidth: strokeWidth,
-    borderTopColor: borderColors[0],
-    borderRightColor: borderColors[1],
-    borderBottomColor: borderColors[2],
-    borderLeftColor: borderColors[3],
-  });
+  useEffect(() => {
+    value.set(
+      countsUp
+        ? withDelay(
+            delay,
+            withTiming(clamped, {
+              duration: 900,
+              easing: Easing.out(Easing.cubic),
+            }),
+          )
+        : clamped,
+    );
+  }, [value, countsUp, delay, clamped]);
+
+  useAnimatedReaction(
+    () => Math.round(value.get()),
+    (current, previous) => {
+      if (current !== previous) scheduleOnRN(setShown, current);
+    },
+  );
+
+  const arcProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - value.get() / 100),
+  }));
 
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
-      {/* Track ring */}
-      <View
-        style={[
-          styles.track,
-          {
-            width: size,
-            height: size,
-            borderRadius: half,
-            borderWidth: strokeWidth,
-            borderColor: trackColor,
-          },
-        ]}
-      />
-
-      {/* Right half fill */}
-      <View
-        style={[
-          styles.clip,
-          {
-            top: 0,
-            right: 0,
-            width: half,
-            height: size,
-          },
-        ]}
-      >
-        <View
-          style={[
-            fillRing([color, color, "transparent", "transparent"]),
-            {
-              left: -half,
-              transform: [{ rotate: `${rightRotation}deg` }],
-            },
-          ]}
+    <View
+      style={[styles.container, { width: size, height: size }]}
+      accessible
+      accessibilityLabel={`${clamped}%`}
+    >
+      <Svg width={size} height={size} style={styles.ring}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={trackColor}
+          strokeWidth={strokeWidth}
+          fill="none"
         />
-      </View>
-
-      {/* Left half fill */}
-      <View
-        style={[
-          styles.clip,
-          {
-            top: 0,
-            left: 0,
-            width: half,
-            height: size,
-          },
-        ]}
-      >
-        <View
-          style={[
-            fillRing(["transparent", "transparent", color, color]),
-            {
-              right: -half,
-              transform: [{ rotate: `${leftRotation}deg` }],
-            },
-          ]}
+        <AnimatedCircle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={[circumference, circumference]}
+          fill="none"
+          animatedProps={arcProps}
         />
-      </View>
+      </Svg>
 
-      {/* Center overlay to create donut hole */}
-      <View
-        style={{
-          position: "absolute",
-          width: size - strokeWidth * 2,
-          height: size - strokeWidth * 2,
-          borderRadius: (size - strokeWidth * 2) / 2,
-          backgroundColor: colors.surface,
-        }}
-      />
-
-      {/* Percentage text */}
-      <Text style={[styles.label, { fontSize: size * 0.225 }]}>
-        {clamped}%
-      </Text>
+      <Text style={[styles.label, { fontSize: size * 0.225 }]}>{shown}%</Text>
     </View>
   );
 }
@@ -129,16 +107,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  track: {
+
+  // Starts the arc at 12 o'clock.
+  ring: {
     position: "absolute",
+    transform: [{ rotate: "-90deg" }],
   },
-  clip: {
-    position: "absolute",
-    overflow: "hidden",
-  },
+
   label: {
     fontFamily: fontFamilies.bold,
     color: colors.text.primary,
-    position: "absolute",
   },
 });

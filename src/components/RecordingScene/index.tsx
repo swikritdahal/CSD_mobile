@@ -11,12 +11,11 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
+import Car from "@/src/components/Car";
 import { LEVEL_COUNT, LEVEL_TICK_MS } from "@/src/hooks/useCarRecorder";
 import { colors } from "@/src/theme";
-
-import { CAR_PATH, HEADLIGHTS_PATH } from "./carPath";
 
 const SIZE = 340;
 const CENTER = SIZE / 2;
@@ -37,7 +36,6 @@ const BAR_STEP = 7.5;
 const BAR_MAX_HEIGHT = 46;
 
 const CAR_WIDTH = 136 * LIVE_SCALE;
-const CAR_HEIGHT = 100 * LIVE_SCALE;
 
 type Levels = SharedValue<number[]>;
 
@@ -199,22 +197,7 @@ export default function RecordingScene({ active, levels }: RecordingSceneProps) 
       ))}
 
       <Animated.View style={[styles.car, carStyle]}>
-        <Svg width={CAR_WIDTH} height={CAR_HEIGHT} viewBox="-68 -45 136 100">
-          <Path d={CAR_PATH} fill={colors.primaryDark} fillRule="evenodd" />
-        </Svg>
-        <Animated.View style={[StyleSheet.absoluteFill, lightStyle]}>
-          <Svg width={CAR_WIDTH} height={CAR_HEIGHT} viewBox="-68 -45 136 100">
-            <Defs>
-              <RadialGradient id="glow">
-                <Stop offset="0" stopColor={colors.golden} stopOpacity={0.75} />
-                <Stop offset="1" stopColor={colors.golden} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Ellipse cx={-41} cy={5} rx={30} ry={26} fill="url(#glow)" />
-            <Ellipse cx={41} cy={5} rx={30} ry={26} fill="url(#glow)" />
-            <Path d={HEADLIGHTS_PATH} fill={colors.goldenLight} />
-          </Svg>
-        </Animated.View>
+        <Car width={CAR_WIDTH} lightStyle={lightStyle} />
       </Animated.View>
     </Animated.View>
   );
@@ -245,7 +228,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: CENTER - CAR_WIDTH / 2,
     top: CENTER - 45 * LIVE_SCALE,
-    width: CAR_WIDTH,
-    height: CAR_HEIGHT,
   },
 });

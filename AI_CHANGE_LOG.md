@@ -606,7 +606,7 @@ Major rework of History, Analysis, SignIn, and SignUp screens. Introduced compac
 
 ### Summary
 
-Made the record button work. Pressing it records from the microphone, brings the Home illustration to life with the live sound level, and stopping opens a pop-up to play the clip, request an analysis, record again, or discard it. Nothing is uploaded yet, so the analysis shown is mock data.
+Made the record button work. Pressing it records from the microphone, brings the Home illustration to life with the live sound level, and stopping opens a pop-up to play the clip, request an analysis, record again, or discard it. Requesting an analysis shows a loading screen before the Analysis screen. Nothing is uploaded yet, so the wait and the result are mocked.
 
 ---
 
@@ -720,6 +720,99 @@ From PR feedback on "Smaller analysis button in the player row" above.
 
 ---
 
+## Feature: Loading screen while a recording is analyzed
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/services/analysis.ts` | `analyzeRecording(recording, signal)`, the one function to replace when the API is ready. For now it resolves after 7 seconds. |
+| `src/hooks/useAnalysis.ts` | Runs the analysis and tracks `idle`, `analyzing`, and `failed`. Cancelling aborts the request. |
+| `src/screens/Analyzing/index.tsx` | The loading screen, including the slow (after 15 seconds) and failed states. |
+| `src/screens/Analyzing/GaugeSpinner.tsx` | Loader: a gauge that sweeps around the car. |
+| `src/screens/Analyzing/SpinnerVerb.tsx` | Car-themed verbs that change every 2.2 seconds. |
+| `src/components/Car/index.tsx` | The car drawing, moved out of `RecordingScene` so both screens share it. `carPath.ts` moved with it. |
+| `docs/screenshots/analyzing-states.png` | Loading, slow, and failed states for the pull request. |
+
+### Files Modified
+
+#### `src/screens/Home/index.tsx`
+
+- Shows `Analyzing` in place of Home while an analysis runs, then opens the Analysis screen with the result's `id`.
+- Cancelling, or going back after a failure, returns to the pop-up with the recording intact.
+
+#### `src/components/RecordingPopup/index.tsx`
+
+- Analyze icon from `Sparkles` to `Stethoscope`: it stands for both listening and diagnosing.
+
+#### `src/components/RecordingScene/index.tsx`
+
+- Uses the shared `Car` component. No visual change.
+
+#### `docs/screenshots/recording-flow.gif`
+
+- Re-recorded with the new icon and loading screen.
+
+---
+
+## Change: Smooth hand-over from the loading screen to the report
+
+From user feedback: the end of loading and the appearance of the Analysis screen were abrupt.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/components/Reveal/index.tsx` | Fades its children up into place after a delay, when active. |
+
+### Files Modified
+
+#### `src/screens/Analyzing/` (`index.tsx`, `GaugeSpinner.tsx`, `SpinnerVerb.tsx`)
+
+- New `done` state, about 1 second long: the dial fills from wherever the sweep is, the headlights flash, and the verb becomes "Done".
+
+#### `src/hooks/useAnalysis.ts`
+
+- Added the `done` status and `result`, and renamed `cancel` to `reset`. The screen now decides when to move on, instead of an `onComplete` callback.
+
+#### `src/screens/Home/index.tsx`
+
+- Opens the report with `reveal: "1"`, and keeps the finished loader up for 600 ms so Home doesn't flash between the two screens.
+
+#### `src/screens/Analysis/index.tsx`
+
+- With `reveal`, the sections appear in reading order over about 2 seconds. The timings are in `REVEAL`. Reports opened from History appear at once, and switching tabs ends the reveal.
+
+#### `src/components/Spectrogram/index.tsx`
+
+- Added `animated` and `delay`: draws left to right behind a playhead.
+
+#### `src/components/CircularProgress/index.tsx`
+
+- Added `animated` and `delay`: counts up from 0. The ring is now an SVG arc instead of two rotated half circles, so it can animate and starts at 12 o'clock.
+
+#### `app/_layout.tsx`
+
+- The Analysis screen fades in when it is opened with `reveal`, and keeps the default transition otherwise.
+
+---
+
+## Change: Analysis verbs on the loading screen
+
+From user feedback: the car-themed verbs were too silly for an analysis.
+
+### Files Modified
+
+#### `src/screens/Analyzing/SpinnerVerb.tsx`
+
+- Verbs are now Analyzing, Decoding, Evaluating, Assessing, Examining, and Probing, always starting with Analyzing instead of a random one.
+
+#### `src/screens/Analyzing/index.tsx`
+
+- Subtitle from "Analyzing the sound of your car" to "Going through the sound of your car", so it doesn't repeat the first verb.
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
@@ -729,6 +822,7 @@ From PR feedback on "Smaller analysis button in the player row" above.
 5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
 6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
 7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
+8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
 
 ---
 
@@ -737,7 +831,8 @@ From PR feedback on "Smaller analysis button in the player row" above.
 1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
 2. **Not tested on a phone.** Recording was tested in Chromium with a simulated microphone. The iOS and Android bundles build, but the level range (-50 to -5 dB) may need tuning on real devices.
 3. **`react-native-audio-recorder-player` is unused** and can be removed.
-4. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
+4. **The analysis is mocked.** `src/services/analysis.ts` never fails on its own, and the Analysis screen ignores the `id` it receives.
+5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
 
 ---
 

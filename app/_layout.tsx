@@ -36,7 +36,17 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
-        <Stack.Screen name="analysis" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="analysis"
+          options={({ route }) => ({
+            headerShown: false,
+            // The loading screen hands over with a fade; History keeps the usual slide.
+            animation:
+              (route.params as { reveal?: string } | undefined)?.reveal === "1"
+                ? "fade"
+                : "default",
+          })}
+        />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="sign-up" options={{ headerShown: false }} />
         <Stack.Screen
