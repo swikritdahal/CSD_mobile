@@ -813,6 +813,51 @@ From user feedback: the car-themed verbs were too silly for an analysis.
 
 ---
 
+## Chore: Upgrade Expo from SDK 54 to SDK 58
+
+Expo 58.1.5, React Native 0.88.2, React 19.3, Reanimated 4.7, TypeScript 6. The other Expo and React Native packages use the versions SDK 58 bundles.
+
+### Files Modified
+
+#### `package.json`
+
+- Removed `react-native-audio-recorder-player`: unused, and it brought its own native code into the build.
+- Removed `@react-navigation/*`: `expo-router` has its own copy since SDK 56 and doesn't work alongside the originals.
+
+#### `app.json`
+
+- Removed `newArchEnabled` and `edgeToEdgeEnabled`, which no longer exist. The new architecture is always on, and Android always draws edge to edge.
+
+#### `app/_layout.tsx`
+
+- The theme imports now come from `expo-router`.
+
+#### `src/screens/History`, `Analysis`, `SignIn`, `SignUp` (`index.tsx`)
+
+- `SafeAreaView` now comes from `react-native-safe-area-context`. The deprecated React Native one adds no padding on Android, where content would now sit under the system bars.
+
+#### `src/screens/History/index.tsx`
+
+- Removed a `setDisplayed("")` that the new React lint rules reject. The first typing step already clears the text.
+
+#### `src/screens/Splash`, `Analyzing/GaugeSpinner.tsx`, `Analyzing/SpinnerVerb.tsx`
+
+- `StyleSheet.absoluteFillObject` was removed from React Native; `absoluteFill` replaces it.
+
+#### `src/components/RecordingPopup/index.tsx`
+
+- Added `navigationBarTranslucent`, so the backdrop also covers the Android navigation bar.
+
+#### `src/components/ui/icon-symbol.tsx`
+
+- Narrowed a type, because symbol names can now be objects.
+
+### Files Deleted
+
+- `src/components/haptic-tab.tsx`: unused Expo template file that imported `@react-navigation`.
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
@@ -829,8 +874,8 @@ From user feedback: the car-themed verbs were too silly for an analysis.
 ## Known Issues Left
 
 1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
-2. **Not tested on a phone.** Recording was tested in Chromium with a simulated microphone. The iOS and Android bundles build, but the level range (-50 to -5 dB) may need tuning on real devices.
-3. **`react-native-audio-recorder-player` is unused** and can be removed.
+2. **Not tested on a phone.** Recording was tested in Chromium with a simulated microphone. The iOS and Android bundles build on SDK 58, but no native app has been compiled with it, and the level range (-50 to -5 dB) may need tuning on real devices.
+3. **Two lock files.** `package-lock.json` and `yarn.lock` are both committed. `expo-doctor` warns that EAS Build may pick the wrong package manager.
 4. **The analysis is mocked.** `src/services/analysis.ts` never fails on its own, and the Analysis screen ignores the `id` it receives.
 5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
 

@@ -26,6 +26,7 @@ export default function RecordingPopup({
       transparent
       animationType="fade"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onDiscard}
     >
       <View style={styles.backdrop}>

@@ -15,12 +15,12 @@ import {
   LayoutAnimation,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   UIManager,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import HomeBottomBar from "@/src/components/HomeBottomBar";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
@@ -40,7 +40,6 @@ function useTypingAnimation(targetText: string, speed = 25) {
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
     indexRef.current = 0;
-    setDisplayed("");
 
     const type = () => {
       if (indexRef.current <= targetText.length) {

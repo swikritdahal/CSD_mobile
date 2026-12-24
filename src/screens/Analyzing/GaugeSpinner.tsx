@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   },
 
   fillSlot: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
   },
 

@@ -12,6 +12,9 @@
   - **Changes that need context** (a gnarly bug, a non-obvious decision or trade-off, anything someone debugging later would need the reasoning for): add a concise but thorough body explaining the *why*: what was wrong or what was decided, and why this approach.
 - One commit per logical change; make separate commits when asked.
 
+## Branches
+- Name new branches `<agent>/<title-of-the-task>`, in lowercase with hyphens (e.g. `claude/upgrade-expo-to-v58`).
+
 ## Pull requests
 - **No "Generated with Claude Code" line, session link, or any other agent attribution footer** in PR descriptions or comments.
 - **UI changes must be shown in the PR description:**

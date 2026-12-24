@@ -6,12 +6,11 @@ A React Native / Expo app that lets drivers record a sound their car is making a
 
 ## Tech stack
 
-- [Expo](https://expo.dev) SDK 54, React Native 0.81, React 19 (new architecture + React Compiler enabled)
+- [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19.3 (React Compiler enabled)
 - [expo-router](https://docs.expo.dev/router/introduction) for file-based navigation (typed routes)
 - react-native-reanimated, react-native-svg, lucide-react-native icons
 - Inter font via `@expo-google-fonts/inter`
 - `expo-audio` for recording and playback (works in Expo Go)
-- `react-native-audio-recorder-player` (installed, unused)
 
 ## Getting started
 
