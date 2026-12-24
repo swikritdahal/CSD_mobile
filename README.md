@@ -2,7 +2,7 @@
 
 A React Native / Expo app that lets drivers record a sound their car is making and get a likely diagnosis, an explanation, other possible causes, and suggested next steps.
 
-> **Status: UI prototype (v0.1).** All screens are built, but recording, authentication, and diagnosis are not wired up yet. History and analysis results use hardcoded mock data.
+> **Status: UI prototype (v0.1).** All screens are built, and recording works on the device, but authentication and diagnosis are not wired up yet. History and analysis results use hardcoded mock data.
 
 ## Tech stack
 
@@ -10,7 +10,8 @@ A React Native / Expo app that lets drivers record a sound their car is making a
 - [expo-router](https://docs.expo.dev/router/introduction) for file-based navigation (typed routes)
 - react-native-reanimated, react-native-svg, lucide-react-native icons
 - Inter font via `@expo-google-fonts/inter`
-- `react-native-audio-recorder-player` (installed, not yet integrated)
+- `expo-audio` for recording and playback (works in Expo Go)
+- `react-native-audio-recorder-player` (installed, unused)
 
 ## Getting started
 
@@ -70,7 +71,7 @@ Shared design tokens live in `src/theme` and are exported from `src/theme/index.
 
 ## Roadmap
 
-- [ ] Audio recording from the Record button
+- [x] Audio recording from the Record button
 - [ ] Backend integration for sound analysis
 - [ ] Real authentication and session handling
 - [ ] Load Analysis data from the selected recording (route params are passed but not yet used)

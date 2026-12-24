@@ -1,21 +1,31 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Mic } from "lucide-react-native";
+import { Mic, Square } from "lucide-react-native";
 
-import { colors, spacing } from "@/src/theme";
+import { colors } from "@/src/theme";
 
 interface RecordButtonProps {
   onPress?: () => void;
+  isRecording?: boolean;
 }
 
-export default function RecordButton({ onPress }: RecordButtonProps) {
+export default function RecordButton({
+  onPress,
+  isRecording = false,
+}: RecordButtonProps) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={isRecording ? "Stop recording" : "Start recording"}
       style={({ pressed }) => [styles.outerCircle, pressed && styles.pressed]}
     >
-      <View style={styles.innerCircle}>
-        <Mic size={32} color="#FFFFFF" />
+      <View style={[styles.innerCircle, isRecording && styles.innerRecording]}>
+        {isRecording ? (
+          <Square size={24} color="#FFFFFF" fill="#FFFFFF" />
+        ) : (
+          <Mic size={32} color="#FFFFFF" />
+        )}
       </View>
     </Pressable>
   );
@@ -43,6 +53,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  innerRecording: {
+    backgroundColor: colors.error,
   },
 
   pressed: {

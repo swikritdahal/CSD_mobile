@@ -959,7 +959,7 @@
   resolved "https://registry.npmjs.org/@expo/config-types/-/config-types-54.0.10.tgz"
   integrity sha512-/J16SC2an1LdtCZ67xhSkGXpALYUVUNyZws7v+PVsFZxClYehDSoKLqyRaGkpHlYrCc08bS0RF5E0JV6g50psA==
 
-"@expo/config@~12.0.12", "@expo/config@~12.0.13", "@expo/config@~12.0.14":
+"@expo/config@~12.0.13", "@expo/config@~12.0.14":
   version "12.0.14"
   resolved "https://registry.npmjs.org/@expo/config/-/config-12.0.14.tgz"
   integrity sha512-3dfbBd9LnPDgyylhCgkOsaG8Adg52uOVOTQYH5lf23a/t8M5eQpXKCvzUarrf62B78057n2NnkiofK9TfPgvzw==
@@ -993,7 +993,7 @@
   dependencies:
     chalk "^4.1.2"
 
-"@expo/env@~2.0.12", "@expo/env@~2.0.8":
+"@expo/env@~2.0.12":
   version "2.0.12"
   resolved "https://registry.npmjs.org/@expo/env/-/env-2.0.12.tgz"
   integrity sha512-wVfzeBGlUohZG5kS8QCqXurpuWZFJEkBB1wXCifai3EZ/Llcg/VMTiUCpAgHImD3lI7GIU3V1uI64c04XIo98Q==
@@ -3434,29 +3434,26 @@ event-target-shim@^5.0.0:
   resolved "https://registry.npmjs.org/event-target-shim/-/event-target-shim-5.0.1.tgz"
   integrity sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==
 
-expo-asset@~12.0.13:
-  version "12.0.13"
-  resolved "https://registry.npmjs.org/expo-asset/-/expo-asset-12.0.13.tgz"
-  integrity sha512-x/p7WvQUnkn6K43b9eL6SPeq5Vnf1E8BDe9bDrWrvMqzyUvJnUFvl+ctg3034s/+UHe7Ne2pAmc0+yzbl8CrDQ==
+expo-asset@*, expo-asset@~12.0.13:
+  version "12.0.14"
+  resolved "https://registry.npmjs.org/expo-asset/-/expo-asset-12.0.14.tgz"
+  integrity sha512-SLfvcicbvNN7GP9qS8Y8mqB7+vrebCCIlCaC+UUvBCdmvyx2UdZ1esuOIScEZ3BMax8Uq4Z2MmQK0J8WjWwEdw==
   dependencies:
     "@expo/image-utils" "^0.8.8"
-    expo-constants "~18.0.13"
+    expo-constants "~18.0.14"
 
-expo-constants@^18.0.12, expo-constants@~18.0.12:
-  version "18.0.12"
-  resolved "https://registry.npmjs.org/expo-constants/-/expo-constants-18.0.12.tgz"
-  integrity sha512-WzcKYMVNRRu4NcSzfIVRD5aUQFnSpTZgXFrlWmm19xJoDa4S3/PQNi6PNTBRc49xz9h8FT7HMxRKaC8lr0gflA==
-  dependencies:
-    "@expo/config" "~12.0.12"
-    "@expo/env" "~2.0.8"
+expo-audio@~1.1.1:
+  version "1.1.1"
+  resolved "https://registry.npmjs.org/expo-audio/-/expo-audio-1.1.1.tgz"
+  integrity sha512-CPCpJ+0AEHdzWROc0f00Zh6e+irLSl2ALos/LPvxEeIcJw1APfBa4DuHPkL4CQCWsVe7EnUjFpdwpqsEUWcP0g==
 
-expo-constants@~18.0.13:
-  version "18.0.13"
-  resolved "https://registry.npmjs.org/expo-constants/-/expo-constants-18.0.13.tgz"
-  integrity sha512-FnZn12E1dRYKDHlAdIyNFhBurKTS3F9CrfrBDJI5m3D7U17KBHMQ6JEfYlSj7LG7t+Ulr+IKaj58L1k5gBwTcQ==
+expo-constants@^18.0.12, expo-constants@~18.0.12, expo-constants@~18.0.13, expo-constants@~18.0.14:
+  version "18.0.14"
+  resolved "https://registry.npmjs.org/expo-constants/-/expo-constants-18.0.14.tgz"
+  integrity sha512-BUZm9mkl/TX7zNaN0N4C83ws7mEnesCFiKhqK+rMZwTD2+Q4wWB2kBltqnC/LrCRaMyRi40XxhCRVwuKnJkxXQ==
   dependencies:
-    "@expo/config" "~12.0.13"
-    "@expo/env" "~2.0.8"
+    "@expo/config" "~12.0.14"
+    "@expo/env" "~2.0.12"
 
 expo-file-system@~19.0.23:
   version "19.0.23"
@@ -4584,6 +4581,11 @@ lightningcss-linux-x64-gnu@1.33.0:
   version "1.33.0"
   resolved "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.33.0.tgz"
   integrity sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==
+
+lightningcss-linux-x64-musl@1.33.0:
+  version "1.33.0"
+  resolved "https://registry.npmjs.org/lightningcss-linux-x64-musl/-/lightningcss-linux-x64-musl-1.33.0.tgz"
+  integrity sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==
 
 lightningcss@^1.30.1:
   version "1.33.0"

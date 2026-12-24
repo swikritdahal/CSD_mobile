@@ -688,7 +688,14 @@ export default function History() {
         )}
       </View>
 
-      <HomeBottomBar />
+      <HomeBottomBar
+        onRecord={() =>
+          router.dismissTo({
+            pathname: "/(tabs)",
+            params: { record: String(Date.now()) },
+          })
+        }
+      />
     </SafeAreaView>
   );
 }

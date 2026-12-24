@@ -602,4 +602,143 @@ Major rework of History, Analysis, SignIn, and SignUp screens. Introduced compac
 
 ---
 
-_Last updated: 2026-07-30_
+## Session: 2026-12-24
+
+### Summary
+
+Made the record button work. Pressing it records from the microphone, brings the Home illustration to life with the live sound level, and stopping opens a pop-up to play the clip, request an analysis, record again, or discard it. Nothing is uploaded yet, so the analysis shown is mock data.
+
+---
+
+## Feature: Interactive recording
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/hooks/useCarRecorder.ts` | Permission, start, stop, discard, elapsed time, and live sound levels, on top of `expo-audio`. |
+| `src/components/RecordingScene/index.tsx` | The recording animation. |
+| `src/components/RecordingScene/carPath.ts` | Car and headlight SVG paths traced from the Home illustration. |
+| `src/components/ClipPlayer/index.tsx` | Plays the recorded clip, with a waveform built from its real levels. |
+| `src/utils/soundLevel.ts`, `soundLevel.web.ts`, `soundLevel.shared.ts` | Read the mic level as 0 to 1. Web has its own version because `expo-audio` has no metering there. |
+| `src/utils/formatDuration.ts` | Formats milliseconds as `m:ss`. |
+| `docs/screenshots/recording.png` | Screenshots for the pull request. |
+
+### Files Modified
+
+#### `src/screens/Home/index.tsx`
+
+- The illustration crossfades into the live scene while recording: the headlights flicker on, the car shakes with loudness, and rings and bars carry each sound outward.
+- The instruction text gives way to a timer, then the clip player, or a message when the microphone is refused or recording fails.
+- The shake and the headlight flicker are off when the device asks for reduced motion.
+
+#### `src/components/RecordButton/index.tsx`
+
+- Added `isRecording`, which turns the button into a red stop button, and accessibility labels.
+
+#### `src/components/HomeBottomBar/index.tsx`
+
+- Added `isRecording` and `onDiscard`. Discard replaces History while there is a recording, and Logout is hidden while recording.
+
+#### `src/screens/History/index.tsx`
+
+- The record button now returns to Home and starts recording. It did nothing before.
+
+#### `app.json`
+
+- Added the `expo-audio` plugin with the microphone permission text.
+
+#### `package.json`
+
+- Added `expo-audio` (`~1.1.1`), and `expo-asset` (`~12.0.13`) because npm otherwise resolves that peer dependency to the SDK 58 version.
+
+#### `README.md`
+
+- Updated the status, tech stack, and roadmap for recording.
+
+---
+
+## Change: Recording pop-up with an analysis button
+
+Reworks the review step of "Interactive recording" above, from user feedback: the finished clip no longer sits on the Home screen.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/components/RecordingPopup/index.tsx` | Pop-up over Home with the help text, clip player, "Request analysis", "Record again", and "Discard". |
+| `docs/screenshots/recording-flow.gif` | Screen recording of the whole flow for the pull request. |
+
+### Files Modified
+
+#### `src/screens/Home/index.tsx`
+
+- Shows `RecordingPopup` after a recording instead of the inline player.
+- "Request analysis" opens the Analysis screen, which still shows mock data. `handleRequestAnalysis` is where the upload goes once the API is connected.
+
+#### `src/components/ClipPlayer/index.tsx`
+
+- Background from `surface` to `surfaceSecondary` and `padding` from `spacing.md` to `spacing.sm`, to sit inside the white pop-up.
+
+### Files Deleted
+
+- `docs/screenshots/recording.png`: replaced by the screen recording.
+
+---
+
+## Change: Smaller analysis button in the player row
+
+From PR feedback on "Recording pop-up with an analysis button" above: the full-width button was too heavy.
+
+### Files Modified
+
+#### `src/components/RecordingPopup/index.tsx`
+
+- Replaced the full-width "Request analysis" button with a small "Analyze" button after the timestamp. Screen readers still announce "Request analysis".
+
+#### `src/components/ClipPlayer/index.tsx`
+
+- Added an `action` slot after the timestamp.
+- To make room: `BAR_COUNT` from 36 to 24, play button from 44 to 40, `gap` from `spacing.md` to 12.
+- Play button from teal to white with a teal icon, so "Analyze" is the only filled button. The row is now fully rounded.
+
+---
+
+## Change: Analyze button as an icon
+
+From PR feedback on "Smaller analysis button in the player row" above.
+
+### Files Modified
+
+#### `src/components/RecordingPopup/index.tsx`
+
+- The "Analyze" label is now a `Sparkles` icon in a 40px circle, the same icon the Analysis screen uses for its explanation. Screen readers still announce "Request analysis".
+
+#### `src/components/ClipPlayer/index.tsx`
+
+- `BAR_COUNT` from 24 to 30, to fill the space the label left.
+
+---
+
+## Decisions Made
+
+1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
+2. **No auth state yet.** The app currently treats the user as already logged in on the home screen.
+3. **Icons come from `lucide-react-native` and `@expo/vector-icons`.**
+4. **Route wrappers are thin.** Each route file only imports and renders the screen component.
+5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
+6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
+7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
+
+---
+
+## Known Issues Left
+
+1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
+2. **Not tested on a phone.** Recording was tested in Chromium with a simulated microphone. The iOS and Android bundles build, but the level range (-50 to -5 dB) may need tuning on real devices.
+3. **`react-native-audio-recorder-player` is unused** and can be removed.
+4. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
+
+---
+
+_Last updated: 2026-12-24_

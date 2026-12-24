@@ -1,16 +1,22 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { ClipboardList, LogOut } from "lucide-react-native";
+import { ClipboardList, LogOut, Trash2 } from "lucide-react-native";
 
 import RecordButton from "@/src/components/RecordButton";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 
 interface HomeBottomBarProps {
   onRecord?: () => void;
+  onDiscard?: () => void;
+  isRecording?: boolean;
 }
 
-export default function HomeBottomBar({ onRecord }: HomeBottomBarProps) {
+export default function HomeBottomBar({
+  onRecord,
+  onDiscard,
+  isRecording = false,
+}: HomeBottomBarProps) {
   const handleHistory = () => {
     router.push("/history");
   };
@@ -23,16 +29,27 @@ export default function HomeBottomBar({ onRecord }: HomeBottomBarProps) {
     <View style={styles.wrapper}>
       <View style={styles.dock}>
         <View style={styles.content}>
-          <Pressable style={styles.sideButton} onPress={handleHistory}>
-            <ClipboardList size={24} color={colors.text.secondary} />
-            <Text style={styles.label}>History</Text>
-          </Pressable>
+          {onDiscard ? (
+            <Pressable style={styles.sideButton} onPress={onDiscard}>
+              <Trash2 size={24} color={colors.text.secondary} />
+              <Text style={styles.label}>Discard</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={styles.sideButton} onPress={handleHistory}>
+              <ClipboardList size={24} color={colors.text.secondary} />
+              <Text style={styles.label}>History</Text>
+            </Pressable>
+          )}
 
           <View style={styles.recordButton}>
-            <RecordButton onPress={onRecord} />
+            <RecordButton onPress={onRecord} isRecording={isRecording} />
           </View>
 
-          <Pressable style={styles.sideButton} onPress={handleLogout}>
+          <Pressable
+            style={[styles.sideButton, isRecording && styles.hidden]}
+            onPress={handleLogout}
+            disabled={isRecording}
+          >
             <LogOut size={24} color={colors.text.secondary} />
             <Text style={styles.label}>Logout</Text>
           </Pressable>
@@ -74,6 +91,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: spacing.xs,
     minWidth: 64,
+  },
+
+  hidden: {
+    opacity: 0,
   },
 
   recordButton: {
