@@ -606,7 +606,7 @@ Major rework of History, Analysis, SignIn, and SignUp screens. Introduced compac
 
 ### Summary
 
-Made the record button work. Pressing it records from the microphone, brings the Home illustration to life with the live sound level, and stopping opens a pop-up to play the clip, request an analysis, record again, or discard it. Requesting an analysis shows a loading screen before the Analysis screen. Nothing is uploaded yet, so the wait and the result are mocked.
+Made the record button work. Pressing it records from the microphone, brings the Home illustration to life with the live sound level, and stopping opens a pop-up to play the clip, request an analysis, record again, or discard it. Requesting an analysis shows a loading screen before the Analysis screen. Nothing is uploaded yet, so the wait and the result are mocked. Added a backend API spec (`docs/api-spec.md`) for the auth and user endpoints, which the agent wiring up the API works from.
 
 ---
 
@@ -858,6 +858,18 @@ Expo 58.1.5, React Native 0.88.2, React 19.3, Reanimated 4.7, TypeScript 6. The 
 
 ---
 
+## Chore: Backend API spec for auth and users
+
+Written in the backend repo from its code, so the agent integrating the API has one contract to follow.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `docs/api-spec.md` | Spec for signup, login, token refresh, the user list and user detail: requests, responses, errors, token rotation, and `fetch()` only. Each endpoint ends with a `- [ ] Done` box, which the agent must tick once that endpoint is integrated. |
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
@@ -868,6 +880,7 @@ Expo 58.1.5, React Native 0.88.2, React 19.3, Reanimated 4.7, TypeScript 6. The 
 6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
 7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
 8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
+9. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
 
 ---
 
