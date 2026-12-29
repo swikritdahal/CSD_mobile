@@ -9,6 +9,7 @@ A React Native / Expo app that lets drivers record a sound their car is making a
 - [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19.3 (React Compiler enabled)
 - [expo-router](https://docs.expo.dev/router/introduction) for file-based navigation (typed routes)
 - react-native-reanimated, react-native-svg, lucide-react-native icons
+- `@shopify/react-native-skia` for the spectrogram (on web, `npm install` copies its WASM file to `public/`)
 - Inter font via `@expo-google-fonts/inter`
 - `expo-audio` for recording and playback (works in Expo Go)
 
@@ -73,7 +74,7 @@ Shared design tokens live in `src/theme` and are exported from `src/theme/index.
 - [x] Audio recording from the Record button
 - [ ] Backend integration for sound analysis
 - [ ] Real authentication and session handling
-- [ ] Load Analysis data from the selected recording (route params are passed but not yet used)
+- [ ] Load the diagnosis from the selected recording (only the title, date, and mock spectrogram change so far)
 - [ ] Persist recording history
 - [ ] Remove leftover Expo template files (`app/(tabs)/explore.tsx`, `app/modal.tsx`, `constants/theme.ts`, unused starter components)
 

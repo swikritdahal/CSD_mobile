@@ -894,4 +894,86 @@ Written in the backend repo from its code, so the agent integrating the API has 
 
 ---
 
-_Last updated: 2026-12-24_
+## Session: 2026-12-26
+
+### Summary
+
+Replaced the dummy spectrogram bars on the Analysis screen with a real heatmap, painted by `@shopify/react-native-skia` from a grid of decibel values. The values are still mocked, in the shape the API could return, with a different sound for each dummy recording.
+
+---
+
+## Feature: Spectrogram painted from values with Skia
+
+Skia has no spectrogram component. Each dB value becomes one coloured pixel of an image, which Skia stretches to the size of the card.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/types/spectrogram.ts` | `SpectrogramData`: `values[frequencyBin][timeFrame]` in dB, the dB range, and the duration. |
+| `src/services/mockSpectrogram.ts` | Mock data: 128 mel bins (0 to 8 kHz) by 400 frames of an engine idling, with firing harmonics, valve ticks, and noise. |
+| `src/components/Spectrogram/toPixels.ts` | Turns dB values into RGBA pixels with the magma colormap. |
+| `src/components/Spectrogram/Heatmap.tsx` | Draws the pixels in a Skia `Canvas`. |
+| `src/components/Spectrogram/HeatmapLoader.tsx`, `HeatmapLoader.web.tsx` | Native renders the heatmap directly. Web first loads CanvasKit, Skia's WASM build. |
+
+### Files Modified
+
+#### `src/components/Spectrogram/index.tsx`
+
+- Takes `data` and renders the heatmap instead of random SVG bars. Removed `barCount`. The reveal sweep is unchanged.
+- Background from `#0F172A` to `#000004`, the quietest colour of the colormap.
+
+#### `src/screens/Analysis/index.tsx`
+
+- Passes the mock data, and the end of the time axis comes from its `durationSec`.
+
+#### `package.json`
+
+- Added `@shopify/react-native-skia` 2.14.0, the version SDK 58 bundles.
+- Added a `postinstall` script that copies `canvaskit.wasm` (8 MB) to `public/` for web. The copy is in `.gitignore`.
+
+---
+
+## Change: A different spectrogram for each dummy recording
+
+From user feedback: every report showed the same values, so there was no variation to look at.
+
+### Files Modified
+
+#### `src/services/mockSpectrogram.ts`
+
+- `MOCK_SPECTROGRAM` is now `getMockSpectrogram(recordingId)`. Each of the 20 History recordings has its own sound and duration, described as layers of tones, noise, and repeated hits. Unknown ids get the engine idle.
+- Values are generated when a recording is first opened, then cached.
+
+#### `src/screens/Analysis/index.tsx`
+
+- The spectrogram, title, date, and duration now match the recording that was opened. Removed the hard-coded time of day, which History doesn't have.
+
+---
+
+## Decisions Made
+
+1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
+2. **No auth state yet.** The app currently treats the user as already logged in on the home screen.
+3. **Icons come from `lucide-react-native` and `@expo/vector-icons`.**
+4. **Route wrappers are thin.** Each route file only imports and renders the screen component.
+5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
+6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
+7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
+8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
+9. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
+10. **The spectrogram takes dB values, not an image or raw audio.** The layout matches librosa's `power_to_db(melspectrogram(...))`, so a backend can send it as plain JSON, and the app controls the colours.
+
+---
+
+## Known Issues Left
+
+1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
+2. **Not tested on a phone.** Recording and the Skia spectrogram were tested in Chromium only. The iOS and Android bundles build, but no native app has been compiled with SDK 58, and the level range (-50 to -5 dB) may need tuning on real devices.
+3. **The analysis is mocked.** `src/services/analysis.ts` never fails on its own, and the diagnosis text on the Analysis screen is the same for every recording.
+4. **The spectrogram is mocked.** `getMockSpectrogram` makes up the values, a newly recorded clip always shows the engine idle, and `docs/api-spec.md` has no endpoint that returns one yet.
+5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
+
+---
+
+_Last updated: 2026-12-26_

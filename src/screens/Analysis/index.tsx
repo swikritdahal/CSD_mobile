@@ -23,7 +23,9 @@ import {
 import CircularProgress from "@/src/components/CircularProgress";
 import Reveal from "@/src/components/Reveal";
 import Spectrogram from "@/src/components/Spectrogram";
+import { getMockSpectrogram } from "@/src/services/mockSpectrogram";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
+import { formatDuration } from "@/src/utils/formatDuration";
 
 interface AccordionItem {
   title: string;
@@ -132,8 +134,15 @@ export default function Analysis() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
+  const { id, title, date, reveal } = useLocalSearchParams<{
+    id?: string;
+    title?: string;
+    date?: string;
+    reveal?: string;
+  }>();
+  const spectrogram = getMockSpectrogram(id);
+
   // Only a report that was just generated is revealed; older ones open at once.
-  const { reveal } = useLocalSearchParams<{ reveal?: string }>();
   const [isRevealing, setIsRevealing] = useState(reveal === "1");
 
   useEffect(() => {
@@ -204,17 +213,22 @@ export default function Analysis() {
           <View style={styles.cardBody}>
             <View style={styles.recordedRow}>
               <View style={styles.recordedInfo}>
-                <Text style={styles.recordedTitle}>Engine idle hum</Text>
-                <Text style={styles.recordedDate}>12 Jul 2026 • 8:42 PM</Text>
+                <Text style={styles.recordedTitle}>
+                  {title ?? "Engine idle hum"}
+                </Text>
+                <Text style={styles.recordedDate}>{date ?? "12 Jul 2026"}</Text>
               </View>
               <View style={styles.durationBadge}>
-                <Text style={styles.durationText}>0:15</Text>
+                <Text style={styles.durationText}>
+                  {formatDuration(spectrogram.durationSec * 1000)}
+                </Text>
               </View>
             </View>
 
             <View style={styles.divider} />
 
             <Spectrogram
+              data={spectrogram}
               width={spectrogramWidth}
               height={spectrogramHeight}
               animated={isRevealing}
@@ -222,7 +236,9 @@ export default function Analysis() {
             />
             <View style={styles.axisRow}>
               <Text style={styles.axisLabel}>0s</Text>
-              <Text style={styles.axisLabel}>15s</Text>
+              <Text style={styles.axisLabel}>
+                {spectrogram.durationSec}s
+              </Text>
             </View>
           </View>
         </Reveal>
