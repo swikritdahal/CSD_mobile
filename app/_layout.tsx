@@ -7,6 +7,8 @@ import { useEffect } from "react";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import SessionNotice from "@/src/components/SessionNotice";
+import { restoreSession } from "@/src/services/session";
 import { fontSources } from "@/src/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -14,6 +16,10 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts(fontSources);
+
+  useEffect(() => {
+    restoreSession();
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -49,6 +55,7 @@ export default function RootLayout() {
           options={{ presentation: "modal", title: "Modal" }}
         />
       </Stack>
+      <SessionNotice />
       <StatusBar style="auto" />
     </ThemeProvider>
   );

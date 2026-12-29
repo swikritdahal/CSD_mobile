@@ -8,7 +8,7 @@ export default function HomeHeader() {
   return (
     <View style={styles.container}>
       <View style={styles.greeting}>
-        <Text style={styles.hiText}>Hi Abhaya,</Text>
+        <Text style={styles.hiText}>Hi there,</Text>
         <Text style={styles.welcomeText}>Welcome back!</Text>
         <Text style={styles.subtitle}>
           Let&apos;s keep your car{"\n"}running smoothly.

@@ -976,6 +976,86 @@ From user feedback: every report showed the same values, so there was no variati
 
 ---
 
+## Session: 2026-12-28
+
+### Summary
+
+Connected signup, login and token refresh to the API. Tokens are kept in the phone's encrypted storage, and the app still works without an account.
+
+---
+
+## Feature: Signup, login and token refresh
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/services/api.ts` | `fetch()` client: base URL, 15 s timeout, `ApiError` and `NetworkError`, and one shared token refresh. |
+| `src/services/auth.ts` | `signUp`, `signIn` and `signOut`. |
+| `src/services/session.ts` | Holds the tokens and the session status (`loading`, `guest`, `signedIn`). |
+| `src/services/tokenStorage.ts` | Saves the tokens with `expo-secure-store`. |
+| `src/services/tokenStorage.web.ts` | `localStorage` version, because SecureStore has no web support. |
+| `src/hooks/useSession.ts` | Reads the session in components. |
+| `src/components/SessionNotice/index.tsx` | "Your session ended" notice with a sign-in link. |
+| `docs/screenshots/signup-login-flow.gif` | Recording of the flow. |
+
+### Files Modified
+
+#### `src/screens/SignUp/index.tsx`
+
+- Email and phone are both required, because the API requires both. Removed the "at least an email or a phone number" hint.
+- Phone numbers are sent as `+1XXXXXXXXXX`. The API doesn't strip brackets or dots.
+- API errors show under their field and clear when the field is edited.
+
+#### `src/screens/SignIn/index.tsx`
+
+- "ID" is now "Email", because the API doesn't accept a phone number here.
+- Shows API and connection errors above the button.
+
+#### `src/components/HomeBottomBar/index.tsx`
+
+- Logout clears the session. Guests see "Sign in" instead.
+
+#### `src/components/HomeHeader/index.tsx`
+
+- "Hi Abhaya," is now "Hi there,". Login doesn't return a name.
+
+#### `app/_layout.tsx`, `app/index.tsx`
+
+- The session is restored at launch, and signed-in users skip the splash screen.
+
+#### `app.json`, `package.json`
+
+- Added `expo-secure-store` (~58.0.4). Its Face ID permission is off, because the app doesn't use it.
+
+#### `docs/api-spec.md`
+
+- Ticked signup, login and refresh. A rejected refresh token now leads to guest mode, not the login screen. Added a list of pending backend changes at the bottom.
+
+---
+
+## Decisions Made
+
+1. **The app works without an account.** Nothing sends a guest ID yet.
+2. **Requests that expire together share one refresh.** Each refresh token works once, so a second refresh would fail and end the session.
+3. **Only a `401` from the refresh ends the session.** After a network or server error the tokens are kept, which also suits a grace period on the backend.
+4. **Tokens go in SecureStore, not AsyncStorage.** AsyncStorage isn't encrypted, and the refresh token works for 30 days.
+5. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
+6. **Fonts load once at the root**, and route files only render their screen component.
+7. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure.
+
+---
+
+## Known Issues Left
+
+1. **Backend changes are pending.** See the list at the bottom of `docs/api-spec.md`. "Forgot password?" does nothing until its endpoint exists.
+2. **Not tested on a phone or against the real backend.** The flow was tested in Chromium against a stand-in API that follows the spec. The Android bundle builds, but SecureStore itself has not run on a device.
+3. **No screen uses `request()` yet.** It adds the token and refreshes it, and the analysis endpoints will be the first to need it.
+4. **iOS may keep the tokens after an uninstall**, so a reinstalled app can start signed in.
+5. **Recordings are not saved or sent**, and the analysis and History data are mocked.
+
+---
+
 ## Session: 2026-12-29
 
 ### Summary
@@ -998,7 +1078,7 @@ Added the sound upload and analysis endpoints to the backend API spec. No app co
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
-2. **No auth state yet.** The app currently treats the user as already logged in on the home screen.
+2. **The app works without an account.** Nothing sends a guest ID yet.
 3. **Icons come from `lucide-react-native` and `@expo/vector-icons`.**
 4. **Route wrappers are thin.** Each route file only imports and renders the screen component.
 5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
@@ -1007,6 +1087,8 @@ Added the sound upload and analysis endpoints to the backend API spec. No app co
 8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
 9. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
 10. **The spectrogram takes dB values, not an image or raw audio.** The layout matches librosa's `power_to_db(melspectrogram(...))`, so a backend can send it as plain JSON, and the app controls the colours.
+11. **Requests that expire together share one refresh, and only a `401` from the refresh ends the session.** Each refresh token works once. After a network or server error the tokens are kept.
+12. **Tokens go in SecureStore, not AsyncStorage.** AsyncStorage isn't encrypted, and the refresh token works for 30 days.
 
 ---
 
@@ -1018,6 +1100,9 @@ Added the sound upload and analysis endpoints to the backend API spec. No app co
 4. **The spectrogram is mocked.** `getMockSpectrogram` makes up the values, and a newly recorded clip always shows the engine idle. `GET /analyses/{analysis_id}/` in `docs/api-spec.md` returns a real one, but the app doesn't call it yet.
 5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
 6. **The analyses endpoints return nothing yet.** The backend doesn't save who uploaded a sound, so the list is empty and the detail returns `404` until that is fixed.
+7. **Other backend changes are pending.** See the list at the bottom of `docs/api-spec.md`. "Forgot password?" does nothing until its endpoint exists.
+8. **SecureStore has not run on a device**, and signup and login have not been tested against the real backend.
+9. **iOS may keep the tokens after an uninstall**, so a reinstalled app can start signed in.
 
 ---
 

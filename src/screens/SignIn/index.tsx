@@ -11,15 +11,34 @@ import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
 import Button from "@/src/components/Button";
+import { getErrorMessage } from "@/src/services/api";
+import { signIn } from "@/src/services/auth";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 
 export default function SignIn() {
-  const [id, setId] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
-  const handleSignIn = () => {
-    console.log("Sign in:", { id, password });
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSignIn = async () => {
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
+
+    setError(null);
+    setSubmitting(true);
+    try {
+      await signIn(email, password);
+      router.dismissTo("/(tabs)");
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -47,24 +66,27 @@ export default function SignIn() {
             <Text
               style={[
                 styles.label,
-                focusedField === "id" && styles.labelActive,
+                focusedField === "email" && styles.labelActive,
               ]}
             >
-              ID
+              Email
             </Text>
             <TextInput
               style={[
                 styles.input,
-                focusedField === "id" && styles.inputActive,
+                focusedField === "email" && styles.inputActive,
               ]}
-              placeholder="Email or mobile number (US)"
+              placeholder="Enter your email"
               placeholderTextColor={colors.text.tertiary}
-              value={id}
-              onChangeText={setId}
-              onFocus={() => setFocusedField("id")}
+              value={email}
+              onChangeText={setEmail}
+              onFocus={() => setFocusedField("email")}
               onBlur={() => setFocusedField(null)}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              textContentType="emailAddress"
             />
           </View>
 
@@ -89,6 +111,9 @@ export default function SignIn() {
               onFocus={() => setFocusedField("password")}
               onBlur={() => setFocusedField(null)}
               secureTextEntry
+              autoComplete="current-password"
+              textContentType="password"
+              onSubmitEditing={handleSignIn}
             />
           </View>
 
@@ -97,7 +122,9 @@ export default function SignIn() {
           </Pressable>
         </View>
 
-        <Button title="Sign In" onPress={handleSignIn} />
+        {!!error && <Text style={styles.errorText}>{error}</Text>}
+
+        <Button title="Sign In" onPress={handleSignIn} loading={submitting} />
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Don&apos;t have an account? </Text>
@@ -212,6 +239,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 13,
     color: colors.primary,
+  },
+
+  errorText: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    color: colors.error,
   },
 
   footer: {

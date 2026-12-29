@@ -13,6 +13,8 @@ import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
 import Button from "@/src/components/Button";
+import { ApiError, getErrorMessage } from "@/src/services/api";
+import { signUp } from "@/src/services/auth";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 
 type FieldName = "fullName" | "email" | "phone" | "password" | "confirmPassword";
@@ -20,6 +22,13 @@ type FieldName = "fullName" | "email" | "phone" | "password" | "confirmPassword"
 type SignUpValues = Record<FieldName, string>;
 
 type SignUpErrors = Partial<Record<FieldName, string>>;
+
+const API_FIELDS: Partial<Record<FieldName, string>> = {
+  fullName: "full_name",
+  email: "email",
+  phone: "phone_number",
+  password: "password",
+};
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -32,6 +41,21 @@ function isValidUSPhone(value: string) {
   return digits.length === 10 || (digits.length === 11 && digits[0] === "1");
 }
 
+// The API only strips spaces and dashes, and needs the country code.
+function toE164(value: string) {
+  return `+1${value.replace(/\D/g, "").slice(-10)}`;
+}
+
+function getApiFieldErrors(error: unknown): SignUpErrors {
+  const errors: SignUpErrors = {};
+  if (!(error instanceof ApiError)) return errors;
+  for (const [name, apiName] of Object.entries(API_FIELDS)) {
+    const message = error.field(apiName);
+    if (message) errors[name as FieldName] = message;
+  }
+  return errors;
+}
+
 function validate(values: SignUpValues): SignUpErrors {
   const errors: SignUpErrors = {};
   const fullName = values.fullName.trim();
@@ -42,16 +66,16 @@ function validate(values: SignUpValues): SignUpErrors {
     errors.fullName = "Name is required.";
   }
 
-  if (!email && !phone) {
-    errors.email = "Enter an email or a phone number.";
-    errors.phone = "Enter an email or a phone number.";
-  } else {
-    if (email && !EMAIL_REGEX.test(email)) {
-      errors.email = "Enter a valid email address.";
-    }
-    if (phone && !isValidUSPhone(phone)) {
-      errors.phone = "Enter a valid 10-digit US phone number.";
-    }
+  if (!email) {
+    errors.email = "Email is required.";
+  } else if (!EMAIL_REGEX.test(email)) {
+    errors.email = "Enter a valid email address.";
+  }
+
+  if (!phone) {
+    errors.phone = "Phone number is required.";
+  } else if (!isValidUSPhone(phone)) {
+    errors.phone = "Enter a valid 10-digit US phone number.";
   }
 
   if (!values.password) {
@@ -110,32 +134,49 @@ export default function SignUp() {
     confirmPassword: "",
   });
   const [submitted, setSubmitted] = useState(false);
+  const [apiErrors, setApiErrors] = useState<SignUpErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [focusedField, setFocusedField] = useState<FieldName | null>(null);
 
   // Errors are only shown after the first submit attempt, then update live
   // as the user edits so each message clears once the field is fixed.
-  const errors = submitted ? validate(values) : {};
+  const errors = submitted ? { ...apiErrors, ...validate(values) } : {};
 
   const fieldProps = (name: FieldName) => ({
     value: values[name],
-    onChangeText: (text: string) =>
-      setValues((prev) => ({ ...prev, [name]: text })),
+    onChangeText: (text: string) => {
+      setValues((prev) => ({ ...prev, [name]: text }));
+      setApiErrors((prev) => ({ ...prev, [name]: undefined }));
+    },
     onFocus: () => setFocusedField(name),
     onBlur: () => setFocusedField(null),
     focused: focusedField === name,
     error: errors[name],
   });
 
-  const handleSignUp = () => {
+  const handleSignUp = async () => {
     setSubmitted(true);
     if (Object.keys(validate(values)).length > 0) return;
 
-    console.log("Sign up:", {
-      fullName: values.fullName.trim(),
-      email: values.email.trim() || undefined,
-      phone: values.phone.trim() || undefined,
-      password: values.password,
-    });
+    setApiErrors({});
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      await signUp({
+        full_name: values.fullName.trim(),
+        email: values.email.trim(),
+        phone_number: toE164(values.phone),
+        password: values.password,
+      });
+      router.dismissTo("/(tabs)");
+    } catch (e) {
+      const fieldErrors = getApiFieldErrors(e);
+      if (Object.keys(fieldErrors).length > 0) setApiErrors(fieldErrors);
+      else setFormError(getErrorMessage(e));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -192,10 +233,6 @@ export default function SignUp() {
             {...fieldProps("phone")}
           />
 
-          <Text style={styles.hint}>
-            Provide at least an email or a phone number.
-          </Text>
-
           <FormField
             label="Password"
             placeholder="Create a password"
@@ -215,7 +252,9 @@ export default function SignUp() {
           />
         </View>
 
-        <Button title="Sign Up" onPress={handleSignUp} />
+        {!!formError && <Text style={styles.errorText}>{formError}</Text>}
+
+        <Button title="Sign Up" onPress={handleSignUp} loading={submitting} />
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Already have an account? </Text>
@@ -333,13 +372,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 12,
     color: colors.error,
-  },
-
-  hint: {
-    fontFamily: fontFamilies.italic,
-    fontSize: 12,
-    color: colors.text.tertiary,
-    marginTop: -spacing.xs,
   },
 
   footer: {

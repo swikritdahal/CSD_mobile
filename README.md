@@ -2,7 +2,7 @@
 
 A React Native / Expo app that lets drivers record a sound their car is making and get a likely diagnosis, an explanation, other possible causes, and suggested next steps.
 
-> **Status: UI prototype (v0.1).** All screens are built, and recording works on the device, but authentication and diagnosis are not wired up yet. History and analysis results use hardcoded mock data.
+> **Status: UI prototype (v0.1).** All screens are built, and recording works on the device, and signup and login use the API, but diagnosis is not wired up yet. History and analysis results use hardcoded mock data.
 
 ## Tech stack
 
@@ -19,6 +19,8 @@ A React Native / Expo app that lets drivers record a sound their car is making a
 npm install
 npx expo start
 ```
+
+The app calls the API at `http://localhost:8000`. Set `EXPO_PUBLIC_API_URL` to use another host, e.g. `http://10.0.2.2:8000` on an Android emulator or your computer's Wi-Fi address on a real phone.
 
 From the Expo CLI you can open the app in Expo Go, an Android emulator, an iOS simulator, or a [development build](https://docs.expo.dev/develop/development-builds/introduction/).
 
@@ -61,7 +63,7 @@ Splash ──Get Started──▶ Home ──History──▶ History ──tap 
                  Sign Up
 ```
 
-- **Home**: greeting header, illustration, and a floating dock with History / Record / Logout.
+- **Home**: greeting header, illustration, and a floating dock with History / Record / Logout (Sign in for guests).
 - **History**: filterable list of past recordings with status indicators.
 - **Analysis**: spectrogram/waveform view, most likely cause with confidence, explanation, other possibilities, and recommended actions.
 
@@ -73,7 +75,7 @@ Shared design tokens live in `src/theme` and are exported from `src/theme/index.
 
 - [x] Audio recording from the Record button
 - [ ] Backend integration for sound analysis
-- [ ] Real authentication and session handling
+- [x] Signup, login and session handling
 - [ ] Load the diagnosis from the selected recording (only the title, date, and mock spectrogram change so far)
 - [ ] Persist recording history
 - [ ] Remove leftover Expo template files (`app/(tabs)/explore.tsx`, `app/modal.tsx`, `constants/theme.ts`, unused starter components)

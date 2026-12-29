@@ -32,7 +32,7 @@ Refresh tokens **rotate**. Each call to `/auth/refresh/` returns a new `refresh`
 1. Store both tokens.
 2. When a request fails with `401` and `"code": "token_not_valid"`, call `/auth/refresh/` once, **save both new tokens**, and retry the original request.
 3. Allow only one refresh at a time. If several requests get a 401 together, they should wait for the same refresh call. Two parallel refreshes with the same token make the second fail, because the first one blacklisted it.
-4. If the refresh itself fails with `401`, clear the tokens and send the user to the login screen.
+4. If the refresh itself fails with `401`, clear the tokens and carry on as a guest, with a "Your session ended" notice that links to the login screen. The app works without an account.
 
 ### Error format
 
@@ -121,7 +121,7 @@ Creates an account and returns tokens, so the user is logged in straight away wi
 
 This endpoint ignores any `Authorization` header, so an old token stored on the device can't make signup fail.
 
-- [ ] Done
+- [x] Done
 
 ### `POST /auth/login/` (Public)
 
@@ -153,7 +153,7 @@ Trim the email and convert it to lowercase before sending it; signup stores emai
   { "detail": "No active account found with the given credentials" }
   ```
 
-- [ ] Done
+- [x] Done
 
 ### `POST /auth/refresh/` (Public)
 
@@ -178,9 +178,9 @@ Trim the email and convert it to lowercase before sending it; signup stores emai
 { "detail": "Token is blacklisted", "code": "token_not_valid" }
 ```
 
-When this happens, log the user out.
+When this happens, the app clears the tokens (see [Tokens](#tokens)).
 
-- [ ] Done
+- [x] Done
 
 ---
 
@@ -434,3 +434,13 @@ Gets one active user.
 **Errors:** `404` if the user doesn't exist or has been removed.
 
 - [ ] Done
+
+---
+
+## Reminder: pending backend changes
+
+- [ ] **Grace period for rotated refresh tokens (optional).** If the reply to `/auth/refresh/` is lost, the app still holds the old token, which is already blacklisted, so the user has to log in again. Accepting the old token for a short time (e.g. 30 seconds) after rotation prevents that. The app needs no change: it keeps the old token after a network failure and sends it again with the next request.
+- [ ] **Logout endpoint** that blacklists the refresh token. Until then, logging out only clears the tokens on the device. The app change goes in `signOut()` in `src/services/auth.ts`.
+- [ ] **Current user endpoint** (e.g. `GET /users/me/`). Login returns only tokens, so Home greets everyone with "Hi there,".
+- [ ] **Password reset endpoint** for "Forgot password?", which does nothing yet.
+- [ ] **Account deletion endpoint.** Apple requires it before the app is published. The screen gets its own PR.

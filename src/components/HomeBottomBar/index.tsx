@@ -1,9 +1,11 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { ClipboardList, LogOut, Trash2 } from "lucide-react-native";
+import { ClipboardList, LogIn, LogOut, Trash2 } from "lucide-react-native";
 
 import RecordButton from "@/src/components/RecordButton";
+import { useSession } from "@/src/hooks/useSession";
+import { signOut } from "@/src/services/auth";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 
 interface HomeBottomBarProps {
@@ -17,11 +19,15 @@ export default function HomeBottomBar({
   onDiscard,
   isRecording = false,
 }: HomeBottomBarProps) {
+  const signedIn = useSession().status === "signedIn";
+  const AccountIcon = signedIn ? LogOut : LogIn;
+
   const handleHistory = () => {
     router.push("/history");
   };
 
-  const handleLogout = () => {
+  const handleAccount = () => {
+    if (signedIn) signOut();
     router.push("/sign-in");
   };
 
@@ -47,11 +53,13 @@ export default function HomeBottomBar({
 
           <Pressable
             style={[styles.sideButton, isRecording && styles.hidden]}
-            onPress={handleLogout}
+            onPress={handleAccount}
             disabled={isRecording}
           >
-            <LogOut size={24} color={colors.text.secondary} />
-            <Text style={styles.label}>Logout</Text>
+            <AccountIcon size={24} color={colors.text.secondary} />
+            <Text style={styles.label}>
+              {signedIn ? "Logout" : "Sign in"}
+            </Text>
           </Pressable>
         </View>
       </View>
