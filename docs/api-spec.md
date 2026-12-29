@@ -1,8 +1,8 @@
-# CSD Backend API Spec (auth and users)
+# CSD Backend API Spec (auth, sounds, analyses and users)
 
 > **Instruction for the agent:** each endpoint below ends with a `- [ ] Done` checkbox. As soon as you finish integrating an endpoint in the app, you **must** mark it as done by changing `- [ ] Done` to `- [x] Done` in this file. Don't skip this step and don't leave it for later. Leave the box unchecked for any endpoint you haven't finished.
 
-This spec covers the CSD backend's auth and user endpoints for the mobile app.
+This spec covers the CSD backend's auth, sound upload, analysis and user endpoints for the mobile app.
 
 Live schema: `GET {HOST}/api/schema/` (OpenAPI 3) and Swagger UI at `{HOST}/api/docs/`. If this file and the live schema disagree, the live schema is correct.
 
@@ -12,7 +12,7 @@ Live schema: `GET {HOST}/api/schema/` (OpenAPI 3) and Swagger UI at `{HOST}/api/
 |---|---|
 | Base URL | `{HOST}/api/v1` |
 | HTTP client | The built-in `fetch()` API only. Don't add external libraries (e.g. axios). |
-| Request format | JSON (`Content-Type: application/json`) |
+| Request format | JSON (`Content-Type: application/json`), except `POST /sounds/`, which takes `multipart/form-data` |
 | Auth | JWT bearer token: `Authorization: Bearer <access>` |
 | Trailing slash | **Required** on every path (`/auth/login/`, not `/auth/login`) |
 
@@ -179,6 +179,210 @@ Trim the email and convert it to lowercase before sending it; signup stores emai
 ```
 
 When this happens, log the user out.
+
+- [ ] Done
+
+---
+
+## Sounds
+
+### `POST /sounds/` (Public for now)
+
+Uploads a recording, analyses it, and returns the sound with its finished analysis.
+
+The analysis runs **during the request**, so there is nothing to poll. Keep the loading screen up until it responds; the AI step alone can take up to 60 seconds.
+
+The endpoint currently accepts requests without a token, but this is temporary. Send the `Authorization` header anyway. An expired or invalid token still gets a `401`.
+
+**Request**: `multipart/form-data`. JSON gets a `415`.
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `sound` | file | yes | M4A, MP3 or WAV, 3 to 30 seconds, max 10 MB, and not silent. The server checks the actual contents, not the file extension. |
+| `title` | string | no | Max 255 characters. Currently replaced by the title of the most likely cause. |
+| `car` | integer | no | Id of one of the user's own cars. Leave it out for now: there is no endpoint for cars yet. |
+
+```ts
+const form = new FormData();
+form.append("sound", { uri: recording.uri, name: "recording.m4a", type: "audio/mp4" } as any);
+
+await fetch(`${HOST}/api/v1/sounds/`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${access}` },
+  body: form,
+});
+```
+
+Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary. On web, append a `Blob` or `File` instead of the `{ uri, name, type }` object.
+
+**Response `201 Created`**
+
+```json
+{
+  "id": 41,
+  "title": "Loose heat shield",
+  "car": null,
+  "sound": "{HOST}/media/sounds/339d1f9e5af5441c81e5481541b48f28.m4a",
+  "converted_sound": "{HOST}/media/converted_sounds/aed7fcad3ba3424db87806e345d2af22.wav",
+  "analyses": [
+    {
+      "id": 13,
+      "sound": 41,
+      "status": 3,
+      "category": null,
+      "source": 1,
+      "model_version": null,
+      "description": { "category": "needs_attention", "description": { ... } },
+      "created_at": "2026-12-29T14:15:36.776568+05:45"
+    }
+  ],
+  "created_at": "2026-12-29T14:15:36.774427+05:45",
+  "updated_at": "2026-12-29T14:15:36.774464+05:45"
+}
+```
+
+- `analyses` holds one analysis. Its fields are described under [Analyses](#analyses), but `title` and `spectrogram` aren't included here. Use `analyses[0].id` with `GET /analyses/{analysis_id}/` to get them.
+- The backend doesn't serve the `sound` and `converted_sound` URLs yet, so they return `404`. Play the local recording instead.
+
+**Errors**
+
+- `400`: keyed by field. The `sound` messages are written for the user, so show them as they are:
+  ```json
+  { "sound": ["Recording must be at least 3 seconds."] }
+  ```
+- `401`: the token sent is expired or invalid.
+- `500`: the analysis failed, e.g. the AI service was unavailable. The body may not be JSON, so check `response.ok` before parsing it. Show a general "try again" message.
+
+- [ ] Done
+
+---
+
+## Analyses
+
+Both endpoints need a token and return only the logged-in user's own analyses.
+
+> **Not usable yet:** `POST /sounds/` doesn't save who uploaded the sound, so new uploads don't appear here, even when a token is sent. Until the backend fixes this, the list is empty and the detail returns `404`.
+
+Analysis object:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `title` | string | The sound's title. Can be empty. |
+| `sound` | integer | Id of the sound that was analysed |
+| `status` | integer | `1` pending, `2` processing, `3` completed, `4` failed |
+| `category` | integer or null | `1` healthy, `2` needs attention, `3` critical, `4` invalid. **Currently always `null`**; use `description.category` instead. |
+| `source` | integer | `1` LLM, `2` custom model |
+| `model_version` | string or null | |
+| `description` | object or null | The result (below). `null` until the analysis completes. |
+| `created_at` | string | ISO 8601 date and time with offset |
+| `spectrogram` | object or null | **Detail endpoint only** (below). `null` until the analysis completes. |
+
+An analysis whose request failed currently stays at status `2`, so don't wait for it to finish.
+
+**`description`**
+
+```json
+{
+  "category": "needs_attention",
+  "description": {
+    "most_likely_cause": {
+      "title": "Loose heat shield",
+      "description": "A light metallic rattle, like a loose panel vibrating.",
+      "confidence": 0.52
+    },
+    "other_possibilities": [
+      { "title": "Worn suspension part", "description": "A rattle over bumps can come from worn bushings.", "confidence": 0.38 }
+    ],
+    "explanation": "I heard a light, irregular metallic rattle.",
+    "what_you_can_do": ["Ask the mechanic to check the heat shields."]
+  }
+}
+```
+
+- The result is nested: the cause is at `description.description.most_likely_cause`.
+- `category` here is a string: `"healthy"`, `"needs_attention"`, `"critical"` or `"invalid"`.
+- `confidence` goes from 0 to 1.
+- `other_possibilities` (at most 3) and `what_you_can_do` can be empty.
+- `invalid` means the recording couldn't be analysed. `most_likely_cause` then says why, with a confidence of 0. Ask the user to record again.
+- An AI model writes this object and the backend doesn't validate it yet, so handle missing fields.
+
+**`spectrogram`**
+
+```json
+{ "rows": 128, "cols": 251, "duration": 4.0, "data": "m4cAAAAA..." }
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `rows` | integer | Frequency bins. Row 0 is the lowest frequency. |
+| `cols` | integer | Time frames, about 500 at most |
+| `duration` | number | Seconds |
+| `data` | string | Base64 of `rows * cols` bytes, one row after another |
+
+Each byte is a loudness from 0 (80 dB below the loudest point, or quieter) to 255 (the loudest point). To convert it to the app's `SpectrogramData`:
+
+```ts
+const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+const values = Array.from({ length: rows }, (_, r) =>
+  Array.from(bytes.subarray(r * cols, (r + 1) * cols), (b) => (b / 255) * 80 - 80),
+);
+const spectrogram = { values, minDb: -80, maxDb: 0, durationSec: duration };
+```
+
+### `GET /analyses/`
+
+Lists the user's analyses, newest first, paginated. There is no `spectrogram` in the list, and no filtering by category or date.
+
+**Response `200 OK`**
+
+```json
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 13,
+      "title": "Loose heat shield",
+      "sound": 41,
+      "status": 3,
+      "category": null,
+      "source": 1,
+      "model_version": null,
+      "description": { "category": "needs_attention", "description": { ... } },
+      "created_at": "2026-12-29T14:15:36.776568+05:45"
+    }
+  ]
+}
+```
+
+**Errors:** `401`; `404` for a `page` that doesn't exist.
+
+- [ ] Done
+
+### `GET /analyses/{analysis_id}/`
+
+Gets one analysis.
+
+**Response `200 OK`**: the same fields as a list item, plus `spectrogram`.
+
+```json
+{
+  "id": 13,
+  "title": "Loose heat shield",
+  "sound": 41,
+  "status": 3,
+  "category": null,
+  "source": 1,
+  "model_version": null,
+  "description": { "category": "needs_attention", "description": { ... } },
+  "created_at": "2026-12-29T14:15:36.776568+05:45",
+  "spectrogram": { "rows": 128, "cols": 251, "duration": 4.0, "data": "m4cAAAAA..." }
+}
+```
+
+**Errors:** `401`; `404` if the analysis doesn't exist or belongs to someone else.
 
 - [ ] Done
 

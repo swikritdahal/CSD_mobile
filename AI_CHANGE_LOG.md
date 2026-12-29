@@ -976,4 +976,49 @@ From user feedback: every report showed the same values, so there was no variati
 
 ---
 
-_Last updated: 2026-12-26_
+## Session: 2026-12-29
+
+### Summary
+
+Added the sound upload and analysis endpoints to the backend API spec. No app code changed.
+
+---
+
+## Chore: Backend API spec for sounds and analyses
+
+### Files Modified
+
+#### `docs/api-spec.md`
+
+- Added `POST /sounds/`, `GET /analyses/` and `GET /analyses/{analysis_id}/`: requests, responses, errors, and how to convert the spectrogram to the app's `SpectrogramData`.
+- Noted the current backend gaps that affect the app, such as `category` always being `null`.
+
+---
+
+## Decisions Made
+
+1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
+2. **No auth state yet.** The app currently treats the user as already logged in on the home screen.
+3. **Icons come from `lucide-react-native` and `@expo/vector-icons`.**
+4. **Route wrappers are thin.** Each route file only imports and renders the screen component.
+5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
+6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
+7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
+8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
+9. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
+10. **The spectrogram takes dB values, not an image or raw audio.** The layout matches librosa's `power_to_db(melspectrogram(...))`, so a backend can send it as plain JSON, and the app controls the colours.
+
+---
+
+## Known Issues Left
+
+1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
+2. **Not tested on a phone.** Recording and the Skia spectrogram were tested in Chromium only. The iOS and Android bundles build, but no native app has been compiled with SDK 58, and the level range (-50 to -5 dB) may need tuning on real devices.
+3. **The analysis is mocked.** `src/services/analysis.ts` never fails on its own, and the diagnosis text on the Analysis screen is the same for every recording.
+4. **The spectrogram is mocked.** `getMockSpectrogram` makes up the values, and a newly recorded clip always shows the engine idle. `GET /analyses/{analysis_id}/` in `docs/api-spec.md` returns a real one, but the app doesn't call it yet.
+5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
+6. **The analyses endpoints return nothing yet.** The backend doesn't save who uploaded a sound, so the list is empty and the detail returns `404` until that is fixed.
+
+---
+
+_Last updated: 2026-12-29_
