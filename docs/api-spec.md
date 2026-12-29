@@ -1,8 +1,8 @@
-# CSD Backend API Spec (auth, sounds, analyses and users)
+# CSD Backend API Spec (auth, current user, sounds and analyses)
 
 > **Instruction for the agent:** each endpoint below ends with a `- [ ] Done` checkbox. As soon as you finish integrating an endpoint in the app, you **must** mark it as done by changing `- [ ] Done` to `- [x] Done` in this file. Don't skip this step and don't leave it for later. Leave the box unchecked for any endpoint you haven't finished.
 
-This spec covers the CSD backend's auth, sound upload, analysis and user endpoints for the mobile app.
+This spec covers the CSD backend's auth, current user, sound upload and analysis endpoints for the mobile app.
 
 Live schema: `GET {HOST}/api/schema/` (OpenAPI 3) and Swagger UI at `{HOST}/api/docs/`. If this file and the live schema disagree, the live schema is correct.
 
@@ -67,7 +67,7 @@ List endpoints are paginated with 10 items per page; use `?page=N` to pick a pag
 ```json
 {
   "count": 42,
-  "next": "{HOST}/api/v1/users/?page=2",
+  "next": "{HOST}/api/v1/analyses/?page=2",
   "previous": null,
   "results": [ ... ]
 }
@@ -181,6 +181,32 @@ Trim the email and convert it to lowercase before sending it; signup stores emai
 When this happens, the app clears the tokens (see [Tokens](#tokens)).
 
 - [x] Done
+
+---
+
+## Current user
+
+### `GET /users/me/`
+
+Gets the logged-in user's own details. Login returns only tokens, so call this after login, and when the app opens with stored tokens.
+
+**Response `200 OK`**: the same fields as signup, without `tokens`.
+
+```json
+{
+  "id": 7,
+  "first_name": "Abhaya Raj",
+  "last_name": "Gautam",
+  "email": "abhaya@example.com",
+  "phone_number": "+9779812345678"
+}
+```
+
+`first_name` and `last_name` can be empty strings, and `phone_number` can be `null`, for accounts that weren't created through signup.
+
+**Errors:** `401`.
+
+- [ ] Done
 
 ---
 
@@ -390,55 +416,6 @@ Gets one analysis.
 
 ---
 
-## Users (admin only)
-
-These endpoints need a token for a **staff or superuser** account. A normal driver account gets `403`, and a request with no token gets `401`. The driver app probably doesn't need them; they are for an admin screen or tooling.
-
-User object:
-
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `full_name` | string | `first_name` and `last_name` joined with a space |
-| `email` | string | |
-| `phone_number` | string or null | |
-
-### `GET /users/`
-
-Lists active users, newest first, paginated.
-
-**Response `200 OK`**
-
-```json
-{
-  "count": 2,
-  "next": null,
-  "previous": null,
-  "results": [
-    { "id": 7, "full_name": "Abhaya Raj Gautam", "email": "abhaya@example.com", "phone_number": "+9779812345678" },
-    { "id": 3, "full_name": "Sita Sharma", "email": "sita@example.com", "phone_number": null }
-  ]
-}
-```
-
-- [ ] Done
-
-### `GET /users/{user_id}/`
-
-Gets one active user.
-
-**Response `200 OK`**
-
-```json
-{ "id": 7, "full_name": "Abhaya Raj Gautam", "email": "abhaya@example.com", "phone_number": "+9779812345678" }
-```
-
-**Errors:** `404` if the user doesn't exist or has been removed.
-
-- [ ] Done
-
----
-
 ## Reminder: pending backend changes
 
 - [ ] **Save who uploaded a sound.** Until then, History is empty and an analysis can't be opened again. The app needs no change.
@@ -446,6 +423,5 @@ Gets one active user.
 - [ ] **Background analysis.** Once `POST /sounds/` answers before the analysis is done, the app has to poll, and guests need a way to read their own result.
 - [ ] **Grace period for rotated refresh tokens (optional).** If the reply to `/auth/refresh/` is lost, the app still holds the old token, which is already blacklisted, so the user has to log in again. Accepting the old token for a short time (e.g. 30 seconds) after rotation prevents that. The app needs no change: it keeps the old token after a network failure and sends it again with the next request.
 - [ ] **Logout endpoint** that blacklists the refresh token. Until then, logging out only clears the tokens on the device. The app change goes in `signOut()` in `src/services/auth.ts`.
-- [ ] **Current user endpoint** (e.g. `GET /users/me/`). Login returns only tokens, so Home greets everyone with "Hi there,".
 - [ ] **Password reset endpoint** for "Forgot password?", which does nothing yet.
 - [ ] **Account deletion endpoint.** Apple requires it before the app is published. The screen gets its own PR.

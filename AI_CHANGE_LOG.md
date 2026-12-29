@@ -1140,6 +1140,28 @@ Added the sound upload and analysis endpoints to the backend API spec. Then conn
 
 ---
 
+## Chore: Remove the admin user endpoints from the API spec
+
+The backend replaced `/users/` and `/users/{user_id}/` with admin-only endpoints under `/admin/`. The app never used them.
+
+### Files Modified
+
+#### `docs/api-spec.md`
+
+- Removed the "Users (admin only)" section and changed the pagination example to `/analyses/`.
+
+---
+
+## Chore: Add the current user endpoint to the API spec
+
+### Files Modified
+
+#### `docs/api-spec.md`
+
+- Added `GET /users/me/`, which the backend now has, and removed it from the pending backend changes. The app doesn't call it yet, so Home still greets everyone with "Hi there,".
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
