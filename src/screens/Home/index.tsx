@@ -16,6 +16,7 @@ import RecordingScene from "@/src/components/RecordingScene";
 import { useAnalysis } from "@/src/hooks/useAnalysis";
 import { useCarRecorder } from "@/src/hooks/useCarRecorder";
 import Analyzing from "@/src/screens/Analyzing";
+import { rememberAnalysis } from "@/src/services/analysis";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 import { formatDuration } from "@/src/utils/formatDuration";
 
@@ -34,7 +35,13 @@ export default function Home() {
     discard,
   } = useCarRecorder();
 
-  const { status: analysisStatus, result, analyze, reset } = useAnalysis();
+  const {
+    status: analysisStatus,
+    result,
+    failure,
+    analyze,
+    reset,
+  } = useAnalysis();
   const handoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -44,25 +51,33 @@ export default function Home() {
     [],
   );
 
+  const endHandover = useCallback(() => {
+    if (!handoverTimer.current) return;
+    clearTimeout(handoverTimer.current);
+    handoverTimer.current = null;
+    discard();
+    reset();
+  }, [discard, reset]);
+
   const handleFinished = useCallback(() => {
     if (!result) return;
+    rememberAnalysis(result);
     router.push({
       pathname: "/analysis",
       params: { id: result.id, reveal: "1" },
     });
     // The finished loader stays up until the report has faded in, so Home doesn't flash between them.
-    handoverTimer.current = setTimeout(() => {
-      discard();
-      reset();
-    }, HANDOVER_MS);
-  }, [result, discard, reset]);
+    handoverTimer.current = setTimeout(endHandover, HANDOVER_MS);
+  }, [result, endHandover]);
 
-  // The record button on History opens Home with this param.
+  // The record buttons on History and Analysis open Home with this param.
   useEffect(() => {
     if (!record) return;
     router.setParams({ record: undefined });
+    // Otherwise a tap right after the report opens has its new recording discarded by the timer.
+    endHandover();
     start();
-  }, [record, start]);
+  }, [record, start, endHandover]);
 
   const live = useDerivedValue(() =>
     withTiming(isRecording ? 1 : 0, { duration: isRecording ? 320 : 420 }),
@@ -122,6 +137,7 @@ export default function Home() {
     return (
       <Analyzing
         status={analysisStatus}
+        failure={failure}
         onRetry={() => analyze(recording)}
         onCancel={reset}
         onFinished={handleFinished}

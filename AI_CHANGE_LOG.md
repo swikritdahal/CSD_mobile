@@ -1060,7 +1060,7 @@ Connected signup, login and token refresh to the API. Tokens are kept in the pho
 
 ### Summary
 
-Added the sound upload and analysis endpoints to the backend API spec. No app code changed.
+Added the sound upload and analysis endpoints to the backend API spec. Then connected the app to them: recordings are uploaded and analysed for real, and the Analysis and History screens show what the API returns instead of mock data.
 
 ---
 
@@ -1072,6 +1072,71 @@ Added the sound upload and analysis endpoints to the backend API spec. No app co
 
 - Added `POST /sounds/`, `GET /analyses/` and `GET /analyses/{analysis_id}/`: requests, responses, errors, and how to convert the spectrogram to the app's `SpectrogramData`.
 - Noted the current backend gaps that affect the app, such as `category` always being `null`.
+
+---
+
+## Feature: Sound upload, analysis report and history from the API
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/types/analysis.ts` | The analysis as the screens use it. |
+| `src/services/parseAnalysis.ts` | Turns an API analysis into that type and decodes the spectrogram. Tolerates missing fields, because an AI model writes the result. |
+| `src/services/recordingFile.ts`, `recordingFile.web.ts` | Open a recording as something `fetch()` can upload. |
+| `src/hooks/useReport.ts` | Loads one analysis for the report. |
+| `src/hooks/useHistory.ts` | Loads the history page by page. |
+| `src/utils/analysisStatus.ts`, `src/utils/formatDate.ts` | Color, icon and label per category, and the date format, shared by both screens. |
+| `src/components/EmptyState/index.tsx` | Icon, message and small button for empty and error states. |
+| `docs/screenshots/sound-analysis-flow.gif` | Recording of the flow. |
+
+### Files Modified
+
+#### `src/services/api.ts`
+
+- Requests can send a `FormData` body, set their own timeout, and be cancelled with an `AbortSignal`.
+
+#### `src/services/analysis.ts`
+
+- Replaced the 7 second mock with `POST /sounds/` (timeout 15 s -> 120 s, because the analysis runs inside the request).
+- If the session turns out to have ended, the recording is sent again as a guest instead of failing.
+- Added `getAnalysis` and `listAnalyses`.
+
+#### `src/screens/Analysis/index.tsx`
+
+- Shows the real cause, confidence, other possibilities, explanation and advice, colored by category.
+- Opens at once with the result the app already has, and loads the spectrogram separately. Without one it says so.
+- Added loading, error and unavailable states, and "Record again" for an unclear recording or an unfinished analysis.
+
+#### `src/screens/History/index.tsx`
+
+- Loads 10 analyses at a time while scrolling, with pull to refresh. With a filter on, it loads the remaining pages, because the API can't filter.
+- Guests see a "Sign in" prompt.
+
+#### `src/screens/Analyzing/index.tsx`, `src/hooks/useAnalysis.ts`
+
+- Shows the API's own message when it rejects the recording (e.g. too short), without a "Try again" button.
+
+#### `src/screens/Home/index.tsx`
+
+- Recording again right after a report opens no longer loses the new recording.
+
+#### `src/hooks/useCarRecorder.ts`
+
+- Recording stops by itself at 29.5 seconds, because the API rejects anything over 30.
+- The web build records M4A instead of WebM where the browser can, because the API doesn't take WebM.
+
+#### `package.json`
+
+- Added `expo-file-system` (~58.0.18). Expo's `fetch()` can't upload the usual `{ uri, name, type }` object.
+
+#### `docs/api-spec.md`
+
+- Ticked the three endpoints, corrected the upload example, and added three items to the pending backend changes.
+
+### Files Deleted
+
+- `src/services/mockSpectrogram.ts`: replaced by the spectrogram from the API.
 
 ---
 
@@ -1089,20 +1154,19 @@ Added the sound upload and analysis endpoints to the backend API spec. No app co
 10. **The spectrogram takes dB values, not an image or raw audio.** The layout matches librosa's `power_to_db(melspectrogram(...))`, so a backend can send it as plain JSON, and the app controls the colours.
 11. **Requests that expire together share one refresh, and only a `401` from the refresh ends the session.** Each refresh token works once. After a network or server error the tokens are kept.
 12. **Tokens go in SecureStore, not AsyncStorage.** AsyncStorage isn't encrypted, and the refresh token works for 30 days.
+13. **No mock data as a fallback.** A made-up spectrogram or history next to a real diagnosis would mislead people, so the screens say what is missing.
 
 ---
 
 ## Known Issues Left
 
-1. **Recordings are not saved or sent.** A clip is lost once its pop-up closes, including after requesting an analysis.
-2. **Not tested on a phone.** Recording and the Skia spectrogram were tested in Chromium only. The iOS and Android bundles build, but no native app has been compiled with SDK 58, and the level range (-50 to -5 dB) may need tuning on real devices.
-3. **The analysis is mocked.** `src/services/analysis.ts` never fails on its own, and the diagnosis text on the Analysis screen is the same for every recording.
-4. **The spectrogram is mocked.** `getMockSpectrogram` makes up the values, and a newly recorded clip always shows the engine idle. `GET /analyses/{analysis_id}/` in `docs/api-spec.md` returns a real one, but the app doesn't call it yet.
-5. **History data is mocked.** `MOCK_RECORDINGS` in `src/screens/History/index.tsx` is hard-coded.
-6. **The analyses endpoints return nothing yet.** The backend doesn't save who uploaded a sound, so the list is empty and the detail returns `404` until that is fixed.
-7. **Other backend changes are pending.** See the list at the bottom of `docs/api-spec.md`. "Forgot password?" does nothing until its endpoint exists.
-8. **SecureStore has not run on a device**, and signup and login have not been tested against the real backend.
-9. **iOS may keep the tokens after an uninstall**, so a reinstalled app can start signed in.
+1. **History is empty for now.** The backend doesn't save who uploaded a sound, so the list returns nothing and the detail returns `404`.
+2. **No spectrogram on new reports for now.** The upload response doesn't include it, and the detail returns `404` (see 1). Guests can't use the detail endpoint at all.
+3. **The app doesn't poll.** It needs to once the backend moves the analysis to the background.
+4. **A guest's report is gone once it is closed.** Nothing is saved on the phone.
+5. **Not tested on a phone or against the real backend.** The flow ran in Chromium against a stand-in API that follows the spec. The iOS and Android bundles build. The recording level range (-50 to -5 dB) may need tuning on real devices.
+6. **Other backend changes are pending.** See the list at the bottom of `docs/api-spec.md`. "Forgot password?" does nothing until its endpoint exists.
+7. **iOS may keep the tokens after an uninstall**, so a reinstalled app can start signed in.
 
 ---
 

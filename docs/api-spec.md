@@ -203,8 +203,10 @@ The endpoint currently accepts requests without a token, but this is temporary. 
 | `car` | integer | no | Id of one of the user's own cars. Leave it out for now: there is no endpoint for cars yet. |
 
 ```ts
+import { File } from "expo-file-system";
+
 const form = new FormData();
-form.append("sound", { uri: recording.uri, name: "recording.m4a", type: "audio/mp4" } as any);
+form.append("sound", new File(recording.uri));
 
 await fetch(`${HOST}/api/v1/sounds/`, {
   method: "POST",
@@ -213,7 +215,7 @@ await fetch(`${HOST}/api/v1/sounds/`, {
 });
 ```
 
-Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary. On web, append a `Blob` or `File` instead of the `{ uri, name, type }` object.
+Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary. React Native's `{ uri, name, type }` object doesn't work here: since SDK 58 the global `fetch()` is Expo's, which throws `Unsupported FormDataPart implementation` for it. On web, append a `Blob` instead.
 
 **Response `201 Created`**
 
@@ -253,7 +255,7 @@ Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary
 - `401`: the token sent is expired or invalid.
 - `500`: the analysis failed, e.g. the AI service was unavailable. The body may not be JSON, so check `response.ok` before parsing it. Show a general "try again" message.
 
-- [ ] Done
+- [x] Done
 
 ---
 
@@ -359,7 +361,7 @@ Lists the user's analyses, newest first, paginated. There is no `spectrogram` in
 
 **Errors:** `401`; `404` for a `page` that doesn't exist.
 
-- [ ] Done
+- [x] Done
 
 ### `GET /analyses/{analysis_id}/`
 
@@ -384,7 +386,7 @@ Gets one analysis.
 
 **Errors:** `401`; `404` if the analysis doesn't exist or belongs to someone else.
 
-- [ ] Done
+- [x] Done
 
 ---
 
@@ -439,6 +441,9 @@ Gets one active user.
 
 ## Reminder: pending backend changes
 
+- [ ] **Save who uploaded a sound.** Until then, History is empty and an analysis can't be opened again. The app needs no change.
+- [ ] **Return `spectrogram` in the `POST /sounds/` response.** Only the detail endpoint has it, and that needs an account, so guests never see one. The app already shows it if `analyses[0]` includes it.
+- [ ] **Background analysis.** Once `POST /sounds/` answers before the analysis is done, the app has to poll, and guests need a way to read their own result.
 - [ ] **Grace period for rotated refresh tokens (optional).** If the reply to `/auth/refresh/` is lost, the app still holds the old token, which is already blacklisted, so the user has to log in again. Accepting the old token for a short time (e.g. 30 seconds) after rotation prevents that. The app needs no change: it keeps the old token after a network failure and sends it again with the next request.
 - [ ] **Logout endpoint** that blacklists the refresh token. Until then, logging out only clears the tokens on the device. The app change goes in `signOut()` in `src/services/auth.ts`.
 - [ ] **Current user endpoint** (e.g. `GET /users/me/`). Login returns only tokens, so Home greets everyone with "Hi there,".

@@ -18,7 +18,12 @@ const RECORDING_OPTIONS = {
   ...RecordingPresets.HIGH_QUALITY,
   numberOfChannels: 1,
   isMeteringEnabled: true,
+  // The API takes M4A but not WebM. A browser that can't record it uses its own default.
+  web: { ...RecordingPresets.HIGH_QUALITY.web, mimeType: "audio/mp4" },
 };
+
+// The API rejects recordings longer than 30 seconds.
+const MAX_DURATION_MS = 29500;
 
 export interface Recording {
   uri: string;
@@ -122,8 +127,9 @@ export function useCarRecorder() {
     const reader = createLevelReader(recorder);
     const interval = setInterval(() => {
       const status = recorder.getStatus();
-      if (!status.isRecording) {
-        // A phone call or another app can end the recording.
+      const tooLong = status.durationMillis >= MAX_DURATION_MS;
+      // A phone call or another app can end the recording.
+      if (!status.isRecording || tooLong) {
         finish(true);
         return;
       }

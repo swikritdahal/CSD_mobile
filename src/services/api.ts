@@ -52,26 +52,33 @@ export function getErrorMessage(error: unknown) {
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: object;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 async function send<T>(
   path: string,
-  { method = "GET", body }: RequestOptions,
+  { method = "GET", body, timeoutMs = TIMEOUT_MS, signal }: RequestOptions,
   access?: string,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body) headers["Content-Type"] = "application/json";
+  // fetch() sets the type of a form itself, because it includes the multipart boundary.
+  const isForm = body instanceof FormData;
+  if (body && !isForm) headers["Content-Type"] = "application/json";
   if (access) headers.Authorization = `Bearer ${access}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  signal?.addEventListener("abort", abort);
+  if (signal?.aborted) abort();
   let response: Response;
   let text: string;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body && JSON.stringify(body),
+      body: isForm ? body : body && JSON.stringify(body),
       signal: controller.signal,
     });
     text = await response.text();
@@ -79,6 +86,7 @@ async function send<T>(
     throw new NetworkError("Network request failed");
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
 
   let data: unknown;

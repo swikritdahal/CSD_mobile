@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Pressable,
   ScrollView,
@@ -15,50 +16,21 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ShieldCheck,
+  CloudOff,
+  FileQuestion,
   Sparkles,
   Wrench,
 } from "lucide-react-native";
 
 import CircularProgress from "@/src/components/CircularProgress";
+import EmptyState from "@/src/components/EmptyState";
 import Reveal from "@/src/components/Reveal";
 import Spectrogram from "@/src/components/Spectrogram";
-import { getMockSpectrogram } from "@/src/services/mockSpectrogram";
+import { useReport } from "@/src/hooks/useReport";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
+import { getStatusConfig } from "@/src/utils/analysisStatus";
+import { formatDate } from "@/src/utils/formatDate";
 import { formatDuration } from "@/src/utils/formatDuration";
-
-interface AccordionItem {
-  title: string;
-  detail: string;
-  severity: "low" | "medium" | "high";
-}
-
-const OTHER_POSSIBILITIES: AccordionItem[] = [
-  {
-    title: "Normal engine vibration",
-    detail:
-      "Engines naturally produce vibrations during operation. The frequency and amplitude of this recording fall within the normal range for this vehicle model.",
-    severity: "low",
-  },
-  {
-    title: "Slight valve train noise",
-    detail:
-      "Minor ticking from the valve train is common, especially during cold starts. The rhythmic pattern detected here is within acceptable tolerances and does not indicate excessive wear.",
-    severity: "medium",
-  },
-  {
-    title: "Exhaust heat shield rattle",
-    detail:
-      "A loose heat shield can produce intermittent rattling sounds. Given the absence of high-frequency metallic clatter in this recording, this is unlikely but worth a visual check during your next service.",
-    severity: "low",
-  },
-];
-
-const SEVERITY_COLORS = {
-  low: colors.success,
-  medium: colors.warning,
-  high: colors.error,
-};
 
 // When each part of a new report starts to appear, in ms.
 const REVEAL = {
@@ -74,6 +46,12 @@ const REVEAL = {
 const REVEAL_ITEM_STEP = 90;
 
 type Tab = "overview" | "explanation";
+
+function getConfidenceLabel(confidence: number) {
+  if (confidence >= 0.75) return "High confidence";
+  if (confidence >= 0.45) return "Medium confidence";
+  return "Low confidence";
+}
 
 function SkeletonBar({
   widthPercent,
@@ -131,19 +109,19 @@ function SkeletonContent() {
 export default function Analysis() {
   const { width: screenWidth } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<Tab>("overview");
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+  const [expandedItems, setExpandedItems] = useState<Set<number>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
 
-  const { id, title, date, reveal } = useLocalSearchParams<{
+  const { id, reveal } = useLocalSearchParams<{
     id?: string;
-    title?: string;
-    date?: string;
     reveal?: string;
   }>();
-  const spectrogram = getMockSpectrogram(id);
+  const { analysis, status, reload } = useReport(id);
+  const spectrogram = analysis?.spectrogram;
 
   // Only a report that was just generated is revealed; older ones open at once.
-  const [isRevealing, setIsRevealing] = useState(reveal === "1");
+  const isNew = reveal === "1";
+  const [isRevealing, setIsRevealing] = useState(isNew);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsRevealing(false), REVEAL.end);
@@ -153,15 +131,13 @@ export default function Analysis() {
   const spectrogramWidth = screenWidth - spacing.lg * 2 - spacing.md * 2;
   const spectrogramHeight = spectrogramWidth * 0.5;
 
-  const confidence = 88;
-
-  const toggleItem = (title: string) => {
+  const toggleItem = (index: number) => {
     setExpandedItems((prev) => {
       const next = new Set(prev);
-      if (next.has(title)) {
-        next.delete(title);
+      if (next.has(index)) {
+        next.delete(index);
       } else {
-        next.add(title);
+        next.add(index);
       }
       return next;
     });
@@ -175,19 +151,119 @@ export default function Analysis() {
     setTimeout(() => setIsLoading(false), 600);
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <Reveal active={isRevealing} delay={0} style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color={colors.text.primary} />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Analysis</Text>
-          <Text style={styles.headerSubtitle}>Detailed diagnosis report</Text>
-        </View>
-        <View style={styles.headerSpacer} />
-      </Reveal>
+  const handleRecordAgain = () => {
+    router.dismissTo({
+      pathname: "/(tabs)",
+      params: { record: String(Date.now()) },
+    });
+  };
 
+  const renderSpectrogram = () => {
+    if (spectrogram) {
+      return (
+        <>
+          <Spectrogram
+            data={spectrogram}
+            width={spectrogramWidth}
+            height={spectrogramHeight}
+            animated={isNew}
+            delay={isRevealing ? REVEAL.spectrogram : 0}
+          />
+          <View style={styles.axisRow}>
+            <Text style={styles.axisLabel}>0s</Text>
+            <Text style={styles.axisLabel}>
+              {Math.round(spectrogram.durationSec)}s
+            </Text>
+          </View>
+        </>
+      );
+    }
+
+    if (status === "loading") {
+      return (
+        <View
+          style={[styles.spectrogramLoading, { height: spectrogramHeight }]}
+        >
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      );
+    }
+
+    return (
+      <Text style={styles.bodyText}>
+        {status === "failed"
+          ? "We couldn't load the spectrogram. "
+          : "The spectrogram isn't available for this recording."}
+        {status === "failed" && (
+          <Text style={styles.link} onPress={reload}>
+            Try again
+          </Text>
+        )}
+      </Text>
+    );
+  };
+
+  const renderBody = () => {
+    if (!analysis) {
+      if (status === "loading") {
+        return (
+          <View style={styles.scrollContent}>
+            <View style={[styles.card, styles.cardBody]}>
+              <SkeletonContent />
+            </View>
+            <View style={[styles.card, styles.cardBody]}>
+              <SkeletonContent />
+            </View>
+          </View>
+        );
+      }
+      return status === "failed" ? (
+        <EmptyState
+          icon={CloudOff}
+          title="We couldn't load this report"
+          message="Check your connection and try again."
+          actionLabel="Try again"
+          onAction={reload}
+        />
+      ) : (
+        <EmptyState
+          icon={FileQuestion}
+          title="This report isn't available"
+          message="Only the account that recorded the sound can open it again."
+        />
+      );
+    }
+
+    const category = getStatusConfig(analysis);
+    const CategoryIcon = category.icon;
+    const cause = analysis.mostLikelyCause;
+
+    if (analysis.category === "invalid" || (!cause && !analysis.explanation)) {
+      const unfinished =
+        analysis.state === "pending" || analysis.state === "processing";
+      return (
+        <EmptyState
+          icon={CategoryIcon}
+          title={cause?.title ?? category.label}
+          message={
+            cause?.description ||
+            (unfinished
+              ? "This analysis didn't finish. Record your car again to get a report."
+              : "We couldn't tell what this is. Try recording closer to the sound.")
+          }
+          actionLabel="Record again"
+          onAction={handleRecordAgain}
+        />
+      );
+    }
+
+    const confidence = cause?.confidence ?? null;
+    const hasThirdCard =
+      activeTab === "overview"
+        ? analysis.otherPossibilities.length > 0
+        : analysis.whatYouCanDo.length > 0;
+
+    return (
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -213,33 +289,23 @@ export default function Analysis() {
           <View style={styles.cardBody}>
             <View style={styles.recordedRow}>
               <View style={styles.recordedInfo}>
-                <Text style={styles.recordedTitle}>
-                  {title ?? "Engine idle hum"}
-                </Text>
-                <Text style={styles.recordedDate}>{date ?? "12 Jul 2026"}</Text>
-              </View>
-              <View style={styles.durationBadge}>
-                <Text style={styles.durationText}>
-                  {formatDuration(spectrogram.durationSec * 1000)}
+                <Text style={styles.recordedTitle}>{analysis.title}</Text>
+                <Text style={styles.recordedDate}>
+                  {formatDate(analysis.createdAt)}
                 </Text>
               </View>
+              {spectrogram && (
+                <View style={styles.durationBadge}>
+                  <Text style={styles.durationText}>
+                    {formatDuration(spectrogram.durationSec * 1000)}
+                  </Text>
+                </View>
+              )}
             </View>
 
             <View style={styles.divider} />
 
-            <Spectrogram
-              data={spectrogram}
-              width={spectrogramWidth}
-              height={spectrogramHeight}
-              animated={isRevealing}
-              delay={REVEAL.spectrogram}
-            />
-            <View style={styles.axisRow}>
-              <Text style={styles.axisLabel}>0s</Text>
-              <Text style={styles.axisLabel}>
-                {spectrogram.durationSec}s
-              </Text>
-            </View>
+            {renderSpectrogram()}
           </View>
         </Reveal>
 
@@ -289,10 +355,10 @@ export default function Analysis() {
                 <View
                   style={[
                     styles.headerIcon,
-                    { backgroundColor: "rgba(34, 197, 94, 0.12)" },
+                    { backgroundColor: `${category.color}20` },
                   ]}
                 >
-                  <ShieldCheck size={16} color={colors.success} />
+                  <CategoryIcon size={16} color={category.color} />
                 </View>
                 <Text style={styles.cardHeaderTitle}>Most Likely Cause</Text>
               </View>
@@ -304,21 +370,27 @@ export default function Analysis() {
                   <>
                     <View style={styles.causeTopRow}>
                       <View style={styles.causeLeft}>
-                        <Text style={styles.causeLabel}>Engine is Healthy</Text>
-                        <Text style={styles.causeMeta}>
-                          No abnormal sound patterns detected
+                        <Text style={styles.causeLabel}>
+                          {cause?.title ?? category.label}
                         </Text>
+                        {!!cause?.description && (
+                          <Text style={styles.causeMeta}>
+                            {cause.description}
+                          </Text>
+                        )}
                       </View>
-                      <View style={styles.causeRight}>
-                        <CircularProgress
-                          percentage={confidence}
-                          size={80}
-                          strokeWidth={6}
-                          color={colors.success}
-                          animated={isRevealing}
-                          delay={REVEAL.confidence}
-                        />
-                      </View>
+                      {confidence !== null && (
+                        <View style={styles.causeRight}>
+                          <CircularProgress
+                            percentage={Math.round(confidence * 100)}
+                            size={80}
+                            strokeWidth={6}
+                            color={category.color}
+                            animated={isRevealing}
+                            delay={REVEAL.confidence}
+                          />
+                        </View>
+                      )}
                     </View>
 
                     <View style={styles.divider} />
@@ -327,15 +399,22 @@ export default function Analysis() {
                       <View
                         style={[
                           styles.tag,
-                          { backgroundColor: "rgba(34, 197, 94, 0.12)" },
+                          { backgroundColor: `${category.color}20` },
                         ]}
                       >
                         <Text
-                          style={[styles.tagText, { color: colors.success }]}
+                          style={[styles.tagText, { color: category.color }]}
                         >
-                          High confidence
+                          {category.label}
                         </Text>
                       </View>
+                      {confidence !== null && (
+                        <View style={[styles.tag, styles.confidenceTag]}>
+                          <Text style={styles.tagText}>
+                            {getConfidenceLabel(confidence)}
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   </>
                 )}
@@ -360,10 +439,8 @@ export default function Analysis() {
                   <SkeletonContent />
                 ) : (
                   <Text style={styles.bodyText}>
-                    The recorded sound matches the acoustic profile of a healthy
-                    engine at idle. We analyzed frequency distribution, harmonic
-                    content, and transient events. No knocking, misfire, or belt
-                    slippage signatures were detected.
+                    {analysis.explanation ||
+                      "There is no explanation for this recording."}
                   </Text>
                 )}
               </View>
@@ -372,101 +449,129 @@ export default function Analysis() {
         </Reveal>
 
         {/* Card 3: Other Possibilities / What You Can Do */}
-        <Reveal active={isRevealing} delay={REVEAL.others} style={styles.card}>
-          {activeTab === "overview" ? (
-            <>
-              <View style={styles.cardHeader}>
-                <View
-                  style={[
-                    styles.headerIcon,
-                    { backgroundColor: "rgba(107, 114, 128, 0.12)" },
-                  ]}
-                >
-                  <AlertCircle size={16} color={colors.text.secondary} />
+        {hasThirdCard && (
+          <Reveal
+            active={isRevealing}
+            delay={REVEAL.others}
+            style={styles.card}
+          >
+            {activeTab === "overview" ? (
+              <>
+                <View style={styles.cardHeader}>
+                  <View
+                    style={[
+                      styles.headerIcon,
+                      { backgroundColor: "rgba(107, 114, 128, 0.12)" },
+                    ]}
+                  >
+                    <AlertCircle size={16} color={colors.text.secondary} />
+                  </View>
+                  <Text style={styles.cardHeaderTitle}>
+                    Other Possibilities
+                  </Text>
                 </View>
-                <Text style={styles.cardHeaderTitle}>Other Possibilities</Text>
-              </View>
 
-              <View style={styles.cardBody}>
-                {isLoading ? (
-                  <SkeletonContent />
-                ) : (
-                  OTHER_POSSIBILITIES.map((item, index) => {
-                    const isExpanded = expandedItems.has(item.title);
-                    const sevColor = SEVERITY_COLORS[item.severity];
+                <View style={styles.cardBody}>
+                  {isLoading ? (
+                    <SkeletonContent />
+                  ) : (
+                    analysis.otherPossibilities.map((item, index) => {
+                      const isExpanded = expandedItems.has(index);
 
-                    return (
-                      <Reveal
-                        key={item.title}
-                        active={isRevealing}
-                        delay={REVEAL.otherItems + index * REVEAL_ITEM_STEP}
-                      >
-                        <Pressable
-                          style={styles.accordionItem}
-                          onPress={() => toggleItem(item.title)}
+                      return (
+                        <Reveal
+                          key={index}
+                          active={isRevealing}
+                          delay={REVEAL.otherItems + index * REVEAL_ITEM_STEP}
                         >
-                          <View style={styles.accordionHeader}>
-                            <View style={styles.accordionLeft}>
-                              <View
+                          <Pressable
+                            style={styles.accordionItem}
+                            onPress={() => toggleItem(index)}
+                          >
+                            <View style={styles.accordionHeader}>
+                              <View style={styles.accordionLeft}>
+                                <View style={styles.bullet} />
+                                <Text style={styles.accordionTitle}>
+                                  {item.title}
+                                </Text>
+                                {item.confidence !== null && (
+                                  <Text style={styles.accordionConfidence}>
+                                    {Math.round(item.confidence * 100)}%
+                                  </Text>
+                                )}
+                              </View>
+                              <ChevronDown
+                                size={18}
+                                color={colors.text.tertiary}
                                 style={[
-                                  styles.severityDot,
-                                  { backgroundColor: sevColor },
+                                  styles.chevronIcon,
+                                  isExpanded && styles.chevronExpanded,
                                 ]}
                               />
-                              <Text style={styles.accordionTitle}>
-                                {item.title}
-                              </Text>
                             </View>
-                            <ChevronDown
-                              size={18}
-                              color={colors.text.tertiary}
-                              style={[
-                                styles.chevronIcon,
-                                isExpanded && styles.chevronExpanded,
-                              ]}
-                            />
-                          </View>
-                          {isExpanded && (
-                            <Text style={styles.accordionDetail}>
-                              {item.detail}
-                            </Text>
-                          )}
-                        </Pressable>
-                      </Reveal>
-                    );
-                  })
-                )}
-              </View>
-            </>
-          ) : (
-            <>
-              <View style={styles.cardHeader}>
-                <View
-                  style={[
-                    styles.headerIcon,
-                    { backgroundColor: "rgba(15, 152, 168, 0.12)" },
-                  ]}
-                >
-                  <Wrench size={16} color={colors.primary} />
+                            {isExpanded && (
+                              <Text style={styles.accordionDetail}>
+                                {item.description}
+                              </Text>
+                            )}
+                          </Pressable>
+                        </Reveal>
+                      );
+                    })
+                  )}
                 </View>
-                <Text style={styles.cardHeaderTitle}>What You Can Do</Text>
-              </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.cardHeader}>
+                  <View
+                    style={[
+                      styles.headerIcon,
+                      { backgroundColor: "rgba(15, 152, 168, 0.12)" },
+                    ]}
+                  >
+                    <Wrench size={16} color={colors.primary} />
+                  </View>
+                  <Text style={styles.cardHeaderTitle}>What You Can Do</Text>
+                </View>
 
-              <View style={styles.cardBody}>
-                {isLoading ? (
-                  <SkeletonContent />
-                ) : (
-                  <Text style={styles.bodyText}>
-                    No immediate action is required. Continue with your regular
-                    maintenance schedule and record another session if you
-                    notice any changes in engine sound.
-                  </Text>
-                )}
-              </View>
-            </>
-          )}
-        </Reveal>
+                <View style={styles.cardBody}>
+                  {isLoading ? (
+                    <SkeletonContent />
+                  ) : (
+                    <View style={styles.steps}>
+                      {analysis.whatYouCanDo.map((step, index) => (
+                        <View key={index} style={styles.step}>
+                          <View style={[styles.bullet, styles.stepBullet]} />
+                          <Text style={[styles.bodyText, styles.stepText]}>
+                            {step}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </>
+            )}
+          </Reveal>
+        )}
       </ScrollView>
+    );
+  };
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <Reveal active={isRevealing} delay={0} style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <ChevronLeft size={24} color={colors.text.primary} />
+        </Pressable>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Analysis</Text>
+          <Text style={styles.headerSubtitle}>Detailed diagnosis report</Text>
+        </View>
+        <View style={styles.headerSpacer} />
+      </Reveal>
+
+      {renderBody()}
     </SafeAreaView>
   );
 }
@@ -684,6 +789,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
+  spectrogramLoading: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+  },
+
+  link: {
+    fontFamily: fontFamilies.bold,
+    color: colors.primary,
+  },
+
   // Confidence tags
   confidenceTags: {
     flexDirection: "row",
@@ -696,9 +813,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
 
+  confidenceTag: {
+    backgroundColor: colors.surfaceSecondary,
+  },
+
   tagText: {
     fontFamily: fontFamilies.regular,
     fontSize: 11,
+    color: colors.text.secondary,
   },
 
   // Body text
@@ -727,10 +849,35 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
 
-  severityDot: {
+  bullet: {
     width: 8,
     height: 8,
     borderRadius: 4,
+    backgroundColor: colors.primaryLight,
+  },
+
+  accordionConfidence: {
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    color: colors.text.tertiary,
+    marginRight: spacing.sm,
+  },
+
+  steps: {
+    gap: spacing.sm,
+  },
+
+  step: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+
+  stepBullet: {
+    marginTop: 7,
+  },
+
+  stepText: {
+    flex: 1,
   },
 
   accordionTitle: {

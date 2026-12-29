@@ -4,7 +4,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Button from "@/src/components/Button";
-import type { AnalysisStatus } from "@/src/hooks/useAnalysis";
+import type { AnalysisFailure, AnalysisStatus } from "@/src/hooks/useAnalysis";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 
 import GaugeSpinner from "./GaugeSpinner";
@@ -15,6 +15,7 @@ const FINISH_MS = 950;
 
 interface AnalyzingProps {
   status: Exclude<AnalysisStatus, "idle">;
+  failure: AnalysisFailure | null;
   onRetry: () => void;
   onCancel: () => void;
   onFinished: () => void;
@@ -22,6 +23,7 @@ interface AnalyzingProps {
 
 export default function Analyzing({
   status,
+  failure,
   onRetry,
   onCancel,
   onFinished,
@@ -61,13 +63,17 @@ export default function Analyzing({
 
           <View style={styles.message}>
             {failed ? (
-              <Text style={styles.failedTitle}>The analysis stalled</Text>
+              <Text style={styles.failedTitle}>
+                {failure?.rejected
+                  ? "We can't use this one"
+                  : "The analysis stalled"}
+              </Text>
             ) : (
               <SpinnerVerb done={done} />
             )}
             <Text style={styles.subtitle}>
               {failed
-                ? "Your recording is still here. Check your connection and try again."
+                ? failure?.message
                 : done
                   ? "Here's what we found"
                   : isSlow
@@ -78,7 +84,7 @@ export default function Analyzing({
         </View>
 
         <View style={styles.footer}>
-          {failed && (
+          {failed && !failure?.rejected && (
             <Button
               title="Try again"
               onPress={onRetry}

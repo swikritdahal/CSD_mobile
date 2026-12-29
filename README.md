@@ -2,7 +2,7 @@
 
 A React Native / Expo app that lets drivers record a sound their car is making and get a likely diagnosis, an explanation, other possible causes, and suggested next steps.
 
-> **Status: UI prototype (v0.1).** All screens are built, and recording works on the device, and signup and login use the API, but diagnosis is not wired up yet. History and analysis results use hardcoded mock data.
+> **Status: prototype (v0.1).** All screens are built, and recording, signup, login, diagnosis and history use the API. History stays empty until the backend saves who uploaded a sound (see `docs/api-spec.md`).
 
 ## Tech stack
 
@@ -74,10 +74,10 @@ Shared design tokens live in `src/theme` and are exported from `src/theme/index.
 ## Roadmap
 
 - [x] Audio recording from the Record button
-- [ ] Backend integration for sound analysis
+- [x] Backend integration for sound analysis
 - [x] Signup, login and session handling
-- [ ] Load the diagnosis from the selected recording (only the title, date, and mock spectrogram change so far)
-- [ ] Persist recording history
+- [x] Load the diagnosis from the selected recording
+- [x] Load the recording history from the API
 - [ ] Remove leftover Expo template files (`app/(tabs)/explore.tsx`, `app/modal.tsx`, `constants/theme.ts`, unused starter components)
 
 ## Change log

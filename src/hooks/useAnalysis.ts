@@ -1,13 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Recording } from "@/src/hooks/useCarRecorder";
-import { analyzeRecording, type AnalysisResult } from "@/src/services/analysis";
+import { analyzeRecording } from "@/src/services/analysis";
+import { ApiError, getErrorMessage } from "@/src/services/api";
+import type { Analysis } from "@/src/types/analysis";
 
 export type AnalysisStatus = "idle" | "analyzing" | "done" | "failed";
 
+export interface AnalysisFailure {
+  message: string;
+  /** The API refused the recording itself, so sending it again won't help. */
+  rejected: boolean;
+}
+
+function toFailure(error: unknown): AnalysisFailure {
+  const reason = error instanceof ApiError ? error.field("sound") : undefined;
+  return {
+    message: reason ?? getErrorMessage(error),
+    rejected: reason !== undefined,
+  };
+}
+
 export function useAnalysis() {
   const [status, setStatus] = useState<AnalysisStatus>("idle");
-  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [result, setResult] = useState<Analysis | null>(null);
+  const [failure, setFailure] = useState<AnalysisFailure | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const analyze = useCallback(
@@ -22,8 +39,10 @@ export function useAnalysis() {
         if (controller.signal.aborted) return;
         setResult(analysis);
         setStatus("done");
-      } catch {
-        if (!controller.signal.aborted) setStatus("failed");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setFailure(toFailure(error));
+        setStatus("failed");
       }
     },
     [],
@@ -37,5 +56,5 @@ export function useAnalysis() {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  return { status, result, analyze, reset };
+  return { status, result, failure, analyze, reset };
 }

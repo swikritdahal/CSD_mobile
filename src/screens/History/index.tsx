@@ -1,20 +1,20 @@
 import { router } from "expo-router";
 import {
-  AlertCircle,
-  AlertTriangle,
   Calendar,
-  CheckCircle,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  CloudOff,
 } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   LayoutAnimation,
   Platform,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   UIManager,
@@ -22,8 +22,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import EmptyState from "@/src/components/EmptyState";
 import HomeBottomBar from "@/src/components/HomeBottomBar";
+import { useHistory } from "@/src/hooks/useHistory";
+import { useSession } from "@/src/hooks/useSession";
+import { rememberAnalysis } from "@/src/services/analysis";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
+import type { Analysis } from "@/src/types/analysis";
+import { CATEGORY_CONFIG, getStatusConfig } from "@/src/utils/analysisStatus";
+import { formatDate } from "@/src/utils/formatDate";
 
 if (
   Platform.OS === "android" &&
@@ -58,42 +65,12 @@ function useTypingAnimation(targetText: string, speed = 25) {
   return displayed;
 }
 
-type Status = "healthy" | "needs-attention" | "critical";
+type CategoryFilter = "all" | "healthy" | "needs_attention" | "critical";
 
-interface Recording {
-  id: string;
-  title: string;
-  subtitle: string;
-  date: string;
-  dateObj: Date;
-  status: Status;
-}
-
-const STATUS_CONFIG: Record<
-  Status,
-  { color: string; icon: typeof CheckCircle; label: string }
-> = {
-  healthy: {
-    color: colors.success,
-    icon: CheckCircle,
-    label: "Healthy",
-  },
-  "needs-attention": {
-    color: colors.warning,
-    icon: AlertCircle,
-    label: "Needs Attention",
-  },
-  critical: {
-    color: colors.error,
-    icon: AlertTriangle,
-    label: "Critical",
-  },
-};
-
-const CATEGORY_FILTERS: { key: string; label: string }[] = [
+const CATEGORY_FILTERS: { key: CategoryFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "healthy", label: "Healthy" },
-  { key: "needs-attention", label: "Needs Attention" },
+  { key: "needs_attention", label: "Needs Attention" },
   { key: "critical", label: "Critical" },
 ];
 
@@ -142,169 +119,6 @@ const DATE_FILTERS: {
       sixMonthsAgo.setMonth(now.getMonth() - 6);
       return d >= sixMonthsAgo;
     },
-  },
-];
-
-const MOCK_RECORDINGS: Recording[] = [
-  {
-    id: "1",
-    title: "Engine idle hum",
-    subtitle: "Likely: Healthy",
-    date: "12 Jul 2026",
-    dateObj: new Date(2026, 6, 12),
-    status: "healthy",
-  },
-  {
-    id: "2",
-    title: "Metallic clicking",
-    subtitle: "Likely: Worn bearing",
-    date: "10 Jul 2026",
-    dateObj: new Date(2026, 6, 10),
-    status: "needs-attention",
-  },
-  {
-    id: "3",
-    title: "High-pitched squeal",
-    subtitle: "Likely: Belt issue",
-    date: "04 Jul 2026",
-    dateObj: new Date(2026, 6, 4),
-    status: "critical",
-  },
-  {
-    id: "4",
-    title: "Engine knocking sound",
-    subtitle: "Likely: Engine mount issue",
-    date: "28 Jun 2026",
-    dateObj: new Date(2026, 5, 28),
-    status: "needs-attention",
-  },
-  {
-    id: "5",
-    title: "Brake squeal",
-    subtitle: "Likely: Brake pads worn",
-    date: "15 Jun 2026",
-    dateObj: new Date(2026, 5, 15),
-    status: "critical",
-  },
-  {
-    id: "6",
-    title: "Idle vibration",
-    subtitle: "Likely: Normal engine operation",
-    date: "08 Jul 2026",
-    dateObj: new Date(2026, 6, 8),
-    status: "healthy",
-  },
-  {
-    id: "7",
-    title: "Exhaust rattle",
-    subtitle: "Likely: Loose heat shield",
-    date: "22 Jun 2026",
-    dateObj: new Date(2026, 5, 22),
-    status: "needs-attention",
-  },
-  {
-    id: "8",
-    title: "Transmission whine",
-    subtitle: "Likely: Low fluid level",
-    date: "05 May 2026",
-    dateObj: new Date(2026, 4, 5),
-    status: "critical",
-  },
-  {
-    id: "9",
-    title: "Fan belt chirp",
-    subtitle: "Likely: Belt misalignment",
-    date: "18 Jul 2026",
-    dateObj: new Date(2026, 6, 18),
-    status: "needs-attention",
-  },
-  {
-    id: "10",
-    title: "Coolant hiss",
-    subtitle: "Likely: Normal operating temperature",
-    date: "14 Jul 2026",
-    dateObj: new Date(2026, 6, 14),
-    status: "healthy",
-  },
-  {
-    id: "11",
-    title: "Air filter noise",
-    subtitle: "Likely: Clogged air filter",
-    date: "10 Jun 2026",
-    dateObj: new Date(2026, 5, 10),
-    status: "needs-attention",
-  },
-  {
-    id: "12",
-    title: "Starter motor grind",
-    subtitle: "Likely: Worn starter gear",
-    date: "02 May 2026",
-    dateObj: new Date(2026, 4, 2),
-    status: "critical",
-  },
-  {
-    id: "13",
-    title: "Steering pump whine",
-    subtitle: "Likely: Low power steering fluid",
-    date: "20 Jun 2026",
-    dateObj: new Date(2026, 5, 20),
-    status: "needs-attention",
-  },
-  {
-    id: "14",
-    title: "Engine purr",
-    subtitle: "Likely: Healthy",
-    date: "01 Jul 2026",
-    dateObj: new Date(2026, 6, 1),
-    status: "healthy",
-  },
-  {
-    id: "15",
-    title: "Suspension creak",
-    subtitle: "Likely: Worn bushings",
-    date: "12 May 2026",
-    dateObj: new Date(2026, 4, 12),
-    status: "needs-attention",
-  },
-  {
-    id: "16",
-    title: "AC compressor rattle",
-    subtitle: "Likely: Failing compressor clutch",
-    date: "25 Jun 2026",
-    dateObj: new Date(2026, 5, 25),
-    status: "critical",
-  },
-  {
-    id: "17",
-    title: "Smooth idle",
-    subtitle: "Likely: Healthy",
-    date: "06 Jul 2026",
-    dateObj: new Date(2026, 6, 6),
-    status: "healthy",
-  },
-  {
-    id: "18",
-    title: "Wheel bearing hum",
-    subtitle: "Likely: Worn wheel bearing",
-    date: "16 May 2026",
-    dateObj: new Date(2026, 4, 16),
-    status: "critical",
-  },
-  {
-    id: "19",
-    title: "Fuel pump buzz",
-    subtitle: "Likely: Normal fuel delivery",
-    date: "09 Jul 2026",
-    dateObj: new Date(2026, 6, 9),
-    status: "healthy",
-  },
-  {
-    id: "20",
-    title: "Timing chain rattle",
-    subtitle: "Likely: Chain tensioner wear",
-    date: "08 May 2026",
-    dateObj: new Date(2026, 4, 8),
-    status: "critical",
   },
 ];
 
@@ -392,8 +206,19 @@ function SkeletonSection() {
   );
 }
 
-export default function History() {
-  const [selectedCategory, setSelectedCategory] = useState("all");
+function HistoryList() {
+  const {
+    analyses,
+    error,
+    hasMore,
+    isLoading: isFetching,
+    refreshing,
+    loadMore,
+    refresh,
+    retry,
+  } = useHistory();
+  const [selectedCategory, setSelectedCategory] =
+    useState<CategoryFilter>("all");
   const [selectedDateFilter, setSelectedDateFilter] = useState("all");
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -411,7 +236,7 @@ export default function History() {
     const catText =
       selectedCategory === "all"
         ? "Showing all recordings..."
-        : `Showing ${STATUS_CONFIG[selectedCategory as Status]?.label.toLowerCase()} recordings...`;
+        : `Showing ${CATEGORY_CONFIG[selectedCategory].label.toLowerCase()} recordings...`;
     const dateText =
       selectedDateFilter !== "all"
         ? ` · ${DATE_FILTERS.find((f) => f.key === selectedDateFilter)?.label.toLowerCase()}`
@@ -421,32 +246,32 @@ export default function History() {
 
   const animatedHelpText = useTypingAnimation(helpText, 20);
 
-  const filteredRecordings = useMemo(() => {
-    return MOCK_RECORDINGS.filter((r) => {
-      if (selectedCategory !== "all" && r.status !== selectedCategory)
+  const filteredAnalyses = useMemo(() => {
+    return analyses.filter((analysis) => {
+      if (selectedCategory !== "all" && analysis.category !== selectedCategory)
         return false;
 
       const dateFilter = DATE_FILTERS.find((f) => f.key === selectedDateFilter);
-      if (dateFilter && !dateFilter.filter(r.dateObj)) return false;
+      if (dateFilter && !dateFilter.filter(analysis.createdAt)) return false;
 
       return true;
     });
-  }, [selectedCategory, selectedDateFilter]);
+  }, [analyses, selectedCategory, selectedDateFilter]);
 
-  const groupedRecordings = useMemo(() => {
-    const groups: { month: string; data: Recording[] }[] = [];
-    const map = new Map<string, Recording[]>();
+  const groupedAnalyses = useMemo(() => {
+    const groups: { month: string; data: Analysis[] }[] = [];
+    const map = new Map<string, Analysis[]>();
 
-    const sorted = [...filteredRecordings].sort(
-      (a, b) => b.dateObj.getTime() - a.dateObj.getTime(),
+    const sorted = [...filteredAnalyses].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
     );
 
-    for (const recording of sorted) {
-      const key = `${MONTHS[recording.dateObj.getMonth()]} ${recording.dateObj.getFullYear()}`;
+    for (const analysis of sorted) {
+      const key = `${MONTHS[analysis.createdAt.getMonth()]} ${analysis.createdAt.getFullYear()}`;
       if (!map.has(key)) {
         map.set(key, []);
       }
-      map.get(key)!.push(recording);
+      map.get(key)!.push(analysis);
     }
 
     for (const [month, data] of map) {
@@ -454,35 +279,33 @@ export default function History() {
     }
 
     return groups;
-  }, [filteredRecordings]);
+  }, [filteredAnalyses]);
 
   const hasActiveFilters =
     selectedCategory !== "all" || selectedDateFilter !== "all";
+
+  // The API can't filter, so every page is needed before a filtered list is complete.
+  useEffect(() => {
+    if (hasActiveFilters && !error) loadMore();
+  }, [hasActiveFilters, error, loadMore]);
 
   const clearAllFilters = () => {
     setSelectedCategory("all");
     setSelectedDateFilter("all");
   };
 
-  const renderRow = ({ item }: { item: Recording }) => {
-    const config = STATUS_CONFIG[item.status];
+  const renderRow = ({ item }: { item: Analysis }) => {
+    const config = getStatusConfig(item);
     const StatusIcon = config.icon;
     const rowBg = `${config.color}10`;
     const borderColor = config.color;
 
     return (
       <Pressable
-        onPress={() =>
-          router.push({
-            pathname: "/analysis",
-            params: {
-              id: item.id,
-              title: item.title,
-              status: item.status,
-              date: item.date,
-            },
-          })
-        }
+        onPress={() => {
+          rememberAnalysis(item);
+          router.push({ pathname: "/analysis", params: { id: item.id } });
+        }}
         style={({ pressed }) => [
           styles.row,
           { backgroundColor: rowBg, borderLeftColor: borderColor },
@@ -500,7 +323,7 @@ export default function History() {
             {item.title}
           </Text>
           <Text style={styles.rowSubtitle} numberOfLines={1}>
-            {config.label} · {item.date}
+            {config.label} · {formatDate(item.createdAt)}
           </Text>
         </View>
 
@@ -512,14 +335,14 @@ export default function History() {
   const renderMonthSection = ({
     item,
   }: {
-    item: { month: string; data: Recording[] };
+    item: { month: string; data: Analysis[] };
   }) => (
     <View style={styles.section}>
       <Text style={styles.sectionHeader}>{item.month.toUpperCase()}</Text>
       <View style={styles.sectionCard}>
-        {item.data.map((recording, index) => (
-          <View key={recording.id}>
-            {renderRow({ item: recording })}
+        {item.data.map((analysis, index) => (
+          <View key={analysis.id}>
+            {renderRow({ item: analysis })}
             {index < item.data.length - 1 && <View style={styles.divider} />}
           </View>
         ))}
@@ -527,8 +350,211 @@ export default function History() {
     </View>
   );
 
+  const renderFooter = () => {
+    if (error) {
+      return (
+        <Text style={styles.footerText}>
+          {error}{" "}
+          <Text style={styles.footerLink} onPress={retry}>
+            Try again
+          </Text>
+        </Text>
+      );
+    }
+    return hasMore ? <ActivityIndicator color={colors.primary} /> : undefined;
+  };
+
+  const renderEmpty = () => {
+    if (error) {
+      return (
+        <EmptyState
+          icon={CloudOff}
+          title="We couldn't load your history"
+          message={error}
+          actionLabel="Try again"
+          onAction={retry}
+        />
+      );
+    }
+    if (hasActiveFilters) {
+      return (
+        <EmptyState
+          icon={ClipboardList}
+          title="No recordings found"
+          message="Try adjusting your filters"
+          actionLabel="Clear filters"
+          onAction={clearAllFilters}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        icon={ClipboardList}
+        title="No recordings yet"
+        message="Record your car and the diagnosis will show up here."
+      />
+    );
+  };
+
+  // Rows on later pages can still match the filters.
+  const isSearching = hasActiveFilters && hasMore && !error;
+  const showSkeleton =
+    isLoading || isFetching || (groupedAnalyses.length === 0 && isSearching);
+
   const activeDateLabel =
     DATE_FILTERS.find((f) => f.key === selectedDateFilter)?.label || "All time";
+
+  return (
+    <>
+      <View style={styles.dateFilterRow}>
+        <Pressable
+          style={styles.dateFilterButton}
+          onPress={() => {
+            LayoutAnimation.configureNext(
+              LayoutAnimation.Presets.easeInEaseOut,
+            );
+            setShowDatePicker(!showDatePicker);
+          }}
+        >
+          <Calendar size={16} color={colors.primary} />
+          <Text style={styles.dateFilterText}>{activeDateLabel}</Text>
+          <ChevronRight
+            size={14}
+            color={colors.text.tertiary}
+            style={[
+              styles.dateChevron,
+              showDatePicker && styles.dateChevronOpen,
+            ]}
+          />
+        </Pressable>
+      </View>
+
+      {showDatePicker && (
+        <View style={styles.dateOptions}>
+          {DATE_FILTERS.map((filter) => {
+            const isSelected = selectedDateFilter === filter.key;
+            return (
+              <Pressable
+                key={filter.key}
+                style={[
+                  styles.dateOption,
+                  isSelected && styles.dateOptionSelected,
+                ]}
+                onPress={() => {
+                  LayoutAnimation.configureNext(
+                    LayoutAnimation.Presets.easeInEaseOut,
+                  );
+                  setSelectedDateFilter(filter.key);
+                  setShowDatePicker(false);
+                  triggerLoading();
+                }}
+              >
+                <Text
+                  style={[
+                    styles.dateOptionText,
+                    isSelected && styles.dateOptionTextSelected,
+                  ]}
+                >
+                  {filter.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      <View style={styles.chipRow}>
+        {CATEGORY_FILTERS.map((filter) => {
+          const isSelected = selectedCategory === filter.key;
+          const chipColor =
+            filter.key === "critical"
+              ? colors.error
+              : filter.key === "healthy"
+                ? colors.success
+                : filter.key === "needs_attention"
+                  ? colors.warning
+                  : colors.primary;
+
+          return (
+            <Pressable
+              key={filter.key}
+              onPress={() => {
+                LayoutAnimation.configureNext(
+                  LayoutAnimation.Presets.easeInEaseOut,
+                );
+                setSelectedCategory(filter.key);
+                triggerLoading();
+              }}
+              style={[
+                styles.chip,
+                isSelected
+                  ? { backgroundColor: chipColor }
+                  : { borderColor: chipColor, borderWidth: 1.5 },
+              ]}
+            >
+              {isSelected ? (
+                <>
+                  {filter.key !== "all" && (
+                    <View
+                      style={[
+                        styles.chipDot,
+                        { backgroundColor: colors.surface },
+                      ]}
+                    />
+                  )}
+                  <Text
+                    style={[styles.chipText, { color: colors.text.inverse }]}
+                  >
+                    {animatedChipText}
+                  </Text>
+                </>
+              ) : (
+                <View
+                  style={[styles.chipDot, { backgroundColor: chipColor }]}
+                />
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.helpTextContainer}>
+        <Text style={styles.helpText}>{animatedHelpText}</Text>
+      </View>
+
+      {showSkeleton ? (
+        <View style={styles.listContent}>
+          <SkeletonSection />
+          <SkeletonSection />
+        </View>
+      ) : groupedAnalyses.length > 0 ? (
+        <FlatList
+          data={groupedAnalyses}
+          keyExtractor={(item) => item.month}
+          renderItem={renderMonthSection}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          onEndReached={error ? undefined : loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={renderFooter()}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refresh}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
+            />
+          }
+        />
+      ) : (
+        renderEmpty()
+      )}
+    </>
+  );
+}
+
+export default function History() {
+  const { status } = useSession();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -544,146 +570,16 @@ export default function History() {
           <View style={styles.backButton} />
         </View>
 
-        <View style={styles.dateFilterRow}>
-          <Pressable
-            style={styles.dateFilterButton}
-            onPress={() => {
-              LayoutAnimation.configureNext(
-                LayoutAnimation.Presets.easeInEaseOut,
-              );
-              setShowDatePicker(!showDatePicker);
-            }}
-          >
-            <Calendar size={16} color={colors.primary} />
-            <Text style={styles.dateFilterText}>{activeDateLabel}</Text>
-            <ChevronRight
-              size={14}
-              color={colors.text.tertiary}
-              style={[
-                styles.dateChevron,
-                showDatePicker && styles.dateChevronOpen,
-              ]}
-            />
-          </Pressable>
-        </View>
-
-        {showDatePicker && (
-          <View style={styles.dateOptions}>
-            {DATE_FILTERS.map((filter) => {
-              const isSelected = selectedDateFilter === filter.key;
-              return (
-                <Pressable
-                  key={filter.key}
-                  style={[
-                    styles.dateOption,
-                    isSelected && styles.dateOptionSelected,
-                  ]}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(
-                      LayoutAnimation.Presets.easeInEaseOut,
-                    );
-                    setSelectedDateFilter(filter.key);
-                    setShowDatePicker(false);
-                    triggerLoading();
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.dateOptionText,
-                      isSelected && styles.dateOptionTextSelected,
-                    ]}
-                  >
-                    {filter.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        <View style={styles.chipRow}>
-          {CATEGORY_FILTERS.map((filter) => {
-            const isSelected = selectedCategory === filter.key;
-            const chipColor =
-              filter.key === "critical"
-                ? colors.error
-                : filter.key === "healthy"
-                  ? colors.success
-                  : filter.key === "needs-attention"
-                    ? colors.warning
-                    : colors.primary;
-
-            return (
-              <Pressable
-                key={filter.key}
-                onPress={() => {
-                  LayoutAnimation.configureNext(
-                    LayoutAnimation.Presets.easeInEaseOut,
-                  );
-                  setSelectedCategory(filter.key);
-                  triggerLoading();
-                }}
-                style={[
-                  styles.chip,
-                  isSelected
-                    ? { backgroundColor: chipColor }
-                    : { borderColor: chipColor, borderWidth: 1.5 },
-                ]}
-              >
-                {isSelected ? (
-                  <>
-                    {filter.key !== "all" && (
-                      <View
-                        style={[
-                          styles.chipDot,
-                          { backgroundColor: colors.surface },
-                        ]}
-                      />
-                    )}
-                    <Text
-                      style={[styles.chipText, { color: colors.text.inverse }]}
-                    >
-                      {animatedChipText}
-                    </Text>
-                  </>
-                ) : (
-                  <View
-                    style={[styles.chipDot, { backgroundColor: chipColor }]}
-                  />
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.helpTextContainer}>
-          <Text style={styles.helpText}>{animatedHelpText}</Text>
-        </View>
-
-        {isLoading ? (
-          <View style={styles.listContent}>
-            <SkeletonSection />
-            <SkeletonSection />
-          </View>
-        ) : groupedRecordings.length > 0 ? (
-          <FlatList
-            data={groupedRecordings}
-            keyExtractor={(item) => item.month}
-            renderItem={renderMonthSection}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-          />
+        {status === "signedIn" ? (
+          <HistoryList />
         ) : (
-          <View style={styles.emptyState}>
-            <ClipboardList size={48} color={colors.text.tertiary} />
-            <Text style={styles.emptyTitle}>No recordings found</Text>
-            <Text style={styles.emptySubtitle}>Try adjusting your filters</Text>
-            {hasActiveFilters && (
-              <Pressable style={styles.clearButton} onPress={clearAllFilters}>
-                <Text style={styles.clearButtonText}>Clear filters</Text>
-              </Pressable>
-            )}
-          </View>
+          <EmptyState
+            icon={ClipboardList}
+            title="Sign in to see your history"
+            message="Diagnoses are saved to your account when you record while signed in."
+            actionLabel="Sign in"
+            onAction={() => router.push("/sign-in")}
+          />
         )}
       </View>
 
@@ -900,39 +796,16 @@ const styles = StyleSheet.create({
     marginLeft: 36 + spacing.md * 2,
   },
 
-  emptyState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingBottom: spacing["4xl"],
-    gap: spacing.sm,
-  },
-
-  emptyTitle: {
-    fontFamily: fontFamilies.bold,
-    fontSize: 16,
-    color: colors.text.primary,
-    marginTop: spacing.sm,
-  },
-
-  emptySubtitle: {
+  footerText: {
     fontFamily: fontFamilies.regular,
-    fontSize: 14,
-    color: colors.text.tertiary,
+    fontSize: 13,
+    color: colors.text.secondary,
+    textAlign: "center",
   },
 
-  clearButton: {
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.primary,
-  },
-
-  clearButtonText: {
+  footerLink: {
     fontFamily: fontFamilies.bold,
-    fontSize: 14,
-    color: colors.text.inverse,
+    color: colors.primary,
   },
 
   helpTextContainer: {
