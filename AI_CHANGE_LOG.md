@@ -1060,7 +1060,7 @@ Connected signup, login and token refresh to the API. Tokens are kept in the pho
 
 ### Summary
 
-Added the sound upload and analysis endpoints to the backend API spec. Then connected the app to them: recordings are uploaded and analysed for real, and the Analysis and History screens show what the API returns instead of mock data.
+Added the sound upload and analysis endpoints to the backend API spec. Then connected the app to them: recordings are uploaded and analysed for real, and the Analysis and History screens show what the API returns instead of mock data. Home greets the logged-in user by name.
 
 ---
 
@@ -1159,6 +1159,33 @@ The backend replaced `/users/` and `/users/{user_id}/` with admin-only endpoints
 #### `docs/api-spec.md`
 
 - Added `GET /users/me/`, which the backend now has, and removed it from the pending backend changes. The app doesn't call it yet, so Home still greets everyone with "Hi there,".
+
+---
+
+## Feature: Greet the user by name on Home
+
+Connects `GET /users/me/`. Home says "Hi Abhaya," when logged in. Guests, accounts without a name, and failed requests get "Hi there,".
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/services/currentUser.ts` | Loads the user and keeps it in memory. A reply that arrives after the account changed is ignored. |
+| `src/hooks/useCurrentUser.ts` | The logged-in user, or `null`. Loads it when it is missing. |
+
+### Files Modified
+
+#### `src/components/HomeHeader/index.tsx`
+
+- Shows the first word of `first_name`, on one line.
+
+#### `src/services/auth.ts`
+
+- Signup keeps the user it gets back, so it needs no extra request. Login and logout clear the previous user.
+
+#### `docs/api-spec.md`
+
+- Ticked `GET /users/me/`, and noted that `last_name` is also empty after signing up with a single name.
 
 ---
 

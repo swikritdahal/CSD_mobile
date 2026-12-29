@@ -202,11 +202,11 @@ Gets the logged-in user's own details. Login returns only tokens, so call this a
 }
 ```
 
-`first_name` and `last_name` can be empty strings, and `phone_number` can be `null`, for accounts that weren't created through signup.
+`last_name` is an empty string when the user signed up with a single name. For accounts that weren't created through signup, both names can be empty and `phone_number` can be `null`.
 
 **Errors:** `401`.
 
-- [ ] Done
+- [x] Done
 
 ---
 

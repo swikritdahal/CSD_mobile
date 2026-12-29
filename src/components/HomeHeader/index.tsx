@@ -2,13 +2,18 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { User } from "lucide-react-native";
 
+import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 
 export default function HomeHeader() {
+  const firstName = useCurrentUser()?.first_name.trim().split(/\s+/)[0];
+
   return (
     <View style={styles.container}>
       <View style={styles.greeting}>
-        <Text style={styles.hiText}>Hi there,</Text>
+        <Text style={styles.hiText} numberOfLines={1}>
+          Hi {firstName || "there"},
+        </Text>
         <Text style={styles.welcomeText}>Welcome back!</Text>
         <Text style={styles.subtitle}>
           Let&apos;s keep your car{"\n"}running smoothly.
