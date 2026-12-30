@@ -20,7 +20,7 @@ npm install
 npx expo start
 ```
 
-The app calls the API at `http://localhost:8000`. Set `EXPO_PUBLIC_API_URL` to use another host, e.g. `http://10.0.2.2:8000` on an Android emulator or your computer's Wi-Fi address on a real phone.
+The app calls the API at `http://192.168.1.81:8000`, a computer on the local Wi-Fi. Set `EXPO_PUBLIC_API_URL` to use another host, e.g. `http://localhost:8000` in a browser or `http://10.0.2.2:8000` on an Android emulator.
 
 From the Expo CLI you can open the app in Expo Go, an Android emulator, an iOS simulator, or a [development build](https://docs.expo.dev/develop/development-builds/introduction/).
 

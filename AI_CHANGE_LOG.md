@@ -1189,6 +1189,22 @@ Connects `GET /users/me/`. Home says "Hi Abhaya," when logged in. Guests, accoun
 
 ---
 
+## Change: Default API address
+
+So a phone on the same Wi-Fi reaches the backend without setting `EXPO_PUBLIC_API_URL`, which still overrides it.
+
+### Files Modified
+
+#### `src/services/api.ts`
+
+- Default host from `http://localhost:8000` to `http://192.168.1.81:8000`.
+
+#### `README.md`
+
+- Updated the address and the examples.
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.

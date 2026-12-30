@@ -6,7 +6,7 @@ import {
 } from "@/src/services/session";
 
 const HOST = (
-  process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000"
+  process.env.EXPO_PUBLIC_API_URL || "http://192.168.1.81:8000"
 ).replace(/\/+$/, "");
 const BASE_URL = `${HOST}/api/v1`;
 const TIMEOUT_MS = 15000;
