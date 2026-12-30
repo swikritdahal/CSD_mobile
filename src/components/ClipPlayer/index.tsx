@@ -1,9 +1,14 @@
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Pause, Play } from "lucide-react-native";
 import React, { useMemo, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import type { Recording } from "@/src/hooks/useCarRecorder";
+import type { Playback } from "@/src/hooks/usePlayback";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 import { formatDuration } from "@/src/utils/formatDuration";
 
@@ -18,36 +23,34 @@ function toBars(levels: number[]) {
 }
 
 interface ClipPlayerProps {
-  recording: Recording;
+  recording: { durationMs: number; levels: number[] };
+  playback: Playback;
+  loading?: boolean;
   action?: ReactNode;
 }
 
-export default function ClipPlayer({ recording, action }: ClipPlayerProps) {
-  const player = useAudioPlayer(recording.uri, { updateInterval: 60 });
-  const status = useAudioPlayerStatus(player);
+export default function ClipPlayer({
+  recording,
+  playback,
+  loading = false,
+  action,
+}: ClipPlayerProps) {
+  const { playing, positionMs, progress, toggle } = playback;
   const bars = useMemo(() => toBars(recording.levels), [recording.levels]);
-
-  const positionMs = status.currentTime * 1000;
-  const progress = status.didJustFinish ? 1 : positionMs / recording.durationMs;
-
-  const handleToggle = async () => {
-    if (status.playing) {
-      player.pause();
-      return;
-    }
-    if (status.didJustFinish || progress >= 0.98) await player.seekTo(0);
-    player.play();
-  };
 
   return (
     <View style={styles.card}>
       <Pressable
-        onPress={handleToggle}
+        onPress={toggle}
+        disabled={loading}
         style={({ pressed }) => [styles.playButton, pressed && styles.pressed]}
         accessibilityRole="button"
-        accessibilityLabel={status.playing ? "Pause recording" : "Play recording"}
+        accessibilityLabel={playing ? "Pause recording" : "Play recording"}
+        accessibilityState={{ disabled: loading, busy: loading }}
       >
-        {status.playing ? (
+        {loading ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : playing ? (
           <Pause size={18} color={colors.primary} fill={colors.primary} />
         ) : (
           <Play size={18} color={colors.primary} fill={colors.primary} />
@@ -71,7 +74,7 @@ export default function ClipPlayer({ recording, action }: ClipPlayerProps) {
       </View>
 
       <Text style={styles.time}>
-        {formatDuration(status.playing ? positionMs : recording.durationMs)}
+        {formatDuration(playing ? positionMs : recording.durationMs)}
       </Text>
 
       {action}

@@ -54,11 +54,13 @@ interface RequestOptions {
   body?: object;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Reads the body of a successful response that isn't JSON. */
+  read?: (response: Response) => Promise<unknown>;
 }
 
 async function send<T>(
   path: string,
-  { method = "GET", body, timeoutMs = TIMEOUT_MS, signal }: RequestOptions,
+  { method = "GET", body, timeoutMs = TIMEOUT_MS, signal, read }: RequestOptions,
   access?: string,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -81,6 +83,7 @@ async function send<T>(
       body: isForm ? body : body && JSON.stringify(body),
       signal: controller.signal,
     });
+    if (read && response.ok) return (await read(response)) as T;
     text = await response.text();
   } catch {
     throw new NetworkError("Network request failed");

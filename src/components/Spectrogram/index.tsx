@@ -20,6 +20,8 @@ interface SpectrogramProps {
   height?: number;
   animated?: boolean;
   delay?: number;
+  /** Where playback is, from 0 to 1. */
+  progress?: number;
 }
 
 export default function Spectrogram({
@@ -28,6 +30,7 @@ export default function Spectrogram({
   height = 160,
   animated = false,
   delay = 0,
+  progress,
 }: SpectrogramProps) {
   const reducedMotion = useReducedMotion();
   // Fixed at mount, so turning the prop off mid-sweep doesn't cut it short.
@@ -56,6 +59,14 @@ export default function Spectrogram({
         <HeatmapLoader data={data} width={width} height={height} />
       </Animated.View>
       {sweeps && <Animated.View style={[styles.playhead, playheadStyle]} />}
+      {progress !== undefined && (
+        <View
+          style={[
+            styles.playhead,
+            { transform: [{ translateX: progress * width }] },
+          ]}
+        />
+      )}
     </View>
   );
 }

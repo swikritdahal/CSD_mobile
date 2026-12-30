@@ -257,7 +257,7 @@ Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary
       "id": 13,
       "sound": 41,
       "status": 3,
-      "category": null,
+      "category": 2,
       "source": 1,
       "model_version": null,
       "description": { "category": "needs_attention", "description": { ... } },
@@ -287,9 +287,9 @@ Don't set `Content-Type` yourself; `fetch()` adds it with the multipart boundary
 
 ## Analyses
 
-Both endpoints need a token and return only the logged-in user's own analyses.
+These endpoints need a token and return only the logged-in user's own analyses.
 
-> **Not usable yet:** `POST /sounds/` doesn't save who uploaded the sound, so new uploads don't appear here, even when a token is sent. Until the backend fixes this, the list is empty and the detail returns `404`.
+Only sounds uploaded with a token appear here. A guest's upload has no owner, so it can't be fetched again.
 
 Analysis object:
 
@@ -299,11 +299,12 @@ Analysis object:
 | `title` | string | The sound's title. Can be empty. |
 | `sound` | integer | Id of the sound that was analysed |
 | `status` | integer | `1` pending, `2` processing, `3` completed, `4` failed |
-| `category` | integer or null | `1` healthy, `2` needs attention, `3` critical, `4` invalid. **Currently always `null`**; use `description.category` instead. |
+| `category` | integer or null | `1` healthy, `2` needs attention, `3` critical, `4` invalid. `null` until the analysis completes, and on analyses made before 2026-12-30. The app reads `description.category` instead, which those have too. |
 | `source` | integer | `1` LLM, `2` custom model |
 | `model_version` | string or null | |
 | `description` | object or null | The result (below). `null` until the analysis completes. |
 | `created_at` | string | ISO 8601 date and time with offset |
+| `audio_url` | string | **Detail endpoint only.** URL of the original recording, see `GET /analyses/{analysis_id}/audio/`. |
 | `spectrogram` | object or null | **Detail endpoint only** (below). `null` until the analysis completes. |
 
 An analysis whose request failed currently stays at status `2`, so don't wait for it to finish.
@@ -360,7 +361,7 @@ const spectrogram = { values, minDb: -80, maxDb: 0, durationSec: duration };
 
 ### `GET /analyses/`
 
-Lists the user's analyses, newest first, paginated. There is no `spectrogram` in the list, and no filtering by category or date.
+Lists the user's analyses, newest first, paginated. There is no `audio_url` or `spectrogram` in the list, and no filtering by category or date.
 
 **Response `200 OK`**
 
@@ -375,7 +376,7 @@ Lists the user's analyses, newest first, paginated. There is no `spectrogram` in
       "title": "Loose heat shield",
       "sound": 41,
       "status": 3,
-      "category": null,
+      "category": 2,
       "source": 1,
       "model_version": null,
       "description": { "category": "needs_attention", "description": { ... } },
@@ -393,7 +394,7 @@ Lists the user's analyses, newest first, paginated. There is no `spectrogram` in
 
 Gets one analysis.
 
-**Response `200 OK`**: the same fields as a list item, plus `spectrogram`.
+**Response `200 OK`**: the same fields as a list item, plus `audio_url` and `spectrogram`.
 
 ```json
 {
@@ -401,11 +402,12 @@ Gets one analysis.
   "title": "Loose heat shield",
   "sound": 41,
   "status": 3,
-  "category": null,
+  "category": 2,
   "source": 1,
   "model_version": null,
   "description": { "category": "needs_attention", "description": { ... } },
   "created_at": "2026-12-29T14:15:36.776568+05:45",
+  "audio_url": "{HOST}/api/v1/analyses/13/audio/",
   "spectrogram": { "rows": 128, "cols": 251, "duration": 4.0, "data": "m4cAAAAA..." }
 }
 ```
@@ -414,11 +416,23 @@ Gets one analysis.
 
 - [x] Done
 
+### `GET /analyses/{analysis_id}/audio/`
+
+Returns the original recording of an analysis, as uploaded (M4A, MP3 or WAV). This is the detail's `audio_url`.
+
+**Response `200 OK`**: the raw file with its `Content-Type`, not JSON.
+
+- Send the `Authorization` header, like for any other request.
+- Range requests aren't supported, so download the whole file and play the local copy.
+
+**Errors:** `401`; `404` if the analysis or its file doesn't exist, or belongs to someone else.
+
+- [x] Done
+
 ---
 
 ## Reminder: pending backend changes
 
-- [ ] **Save who uploaded a sound.** Until then, History is empty and an analysis can't be opened again. The app needs no change.
 - [ ] **Return `spectrogram` in the `POST /sounds/` response.** Only the detail endpoint has it, and that needs an account, so guests never see one. The app already shows it if `analyses[0]` includes it.
 - [ ] **Background analysis.** Once `POST /sounds/` answers before the analysis is done, the app has to poll, and guests need a way to read their own result.
 - [ ] **Grace period for rotated refresh tokens (optional).** If the reply to `/auth/refresh/` is lost, the app still holds the old token, which is already blacklisted, so the user has to log in again. Accepting the old token for a short time (e.g. 30 seconds) after rotation prevents that. The app needs no change: it keeps the old token after a network failure and sends it again with the next request.

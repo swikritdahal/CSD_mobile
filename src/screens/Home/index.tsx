@@ -16,7 +16,7 @@ import RecordingScene from "@/src/components/RecordingScene";
 import { useAnalysis } from "@/src/hooks/useAnalysis";
 import { useCarRecorder } from "@/src/hooks/useCarRecorder";
 import Analyzing from "@/src/screens/Analyzing";
-import { rememberAnalysis } from "@/src/services/analysis";
+import { rememberAnalysis, rememberRecording } from "@/src/services/analysis";
 import { colors, fontFamilies, spacing } from "@/src/theme";
 import { formatDuration } from "@/src/utils/formatDuration";
 
@@ -62,13 +62,14 @@ export default function Home() {
   const handleFinished = useCallback(() => {
     if (!result) return;
     rememberAnalysis(result);
+    if (recording) rememberRecording(result.id, recording);
     router.push({
       pathname: "/analysis",
       params: { id: result.id, reveal: "1" },
     });
     // The finished loader stays up until the report has faded in, so Home doesn't flash between them.
     handoverTimer.current = setTimeout(endHandover, HANDOVER_MS);
-  }, [result, endHandover]);
+  }, [result, recording, endHandover]);
 
   // The record buttons on History and Analysis open Home with this param.
   useEffect(() => {

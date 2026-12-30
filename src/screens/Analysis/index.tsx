@@ -27,10 +27,13 @@ import EmptyState from "@/src/components/EmptyState";
 import Reveal from "@/src/components/Reveal";
 import Spectrogram from "@/src/components/Spectrogram";
 import { useReport } from "@/src/hooks/useReport";
+import { useReportRecording } from "@/src/hooks/useReportRecording";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 import { getStatusConfig } from "@/src/utils/analysisStatus";
 import { formatDate } from "@/src/utils/formatDate";
 import { formatDuration } from "@/src/utils/formatDuration";
+
+import RecordingPlayback from "./RecordingPlayback";
 
 // When each part of a new report starts to appear, in ms.
 const REVEAL = {
@@ -118,6 +121,11 @@ export default function Analysis() {
   }>();
   const { analysis, status, reload } = useReport(id);
   const spectrogram = analysis?.spectrogram;
+  const {
+    recording,
+    failed: recordingFailed,
+    reload: reloadRecording,
+  } = useReportRecording(id, spectrogram);
 
   // Only a report that was just generated is revealed; older ones open at once.
   const isNew = reveal === "1";
@@ -158,7 +166,7 @@ export default function Analysis() {
     });
   };
 
-  const renderSpectrogram = () => {
+  const renderSpectrogram = (progress?: number) => {
     if (spectrogram) {
       return (
         <>
@@ -168,6 +176,7 @@ export default function Analysis() {
             height={spectrogramHeight}
             animated={isNew}
             delay={isRevealing ? REVEAL.spectrogram : 0}
+            progress={progress}
           />
           <View style={styles.axisRow}>
             <Text style={styles.axisLabel}>0s</Text>
@@ -294,7 +303,7 @@ export default function Analysis() {
                   {formatDate(analysis.createdAt)}
                 </Text>
               </View>
-              {spectrogram && (
+              {spectrogram && !recording && (
                 <View style={styles.durationBadge}>
                   <Text style={styles.durationText}>
                     {formatDuration(spectrogram.durationSec * 1000)}
@@ -305,7 +314,23 @@ export default function Analysis() {
 
             <View style={styles.divider} />
 
-            {renderSpectrogram()}
+            {recording ? (
+              <RecordingPlayback recording={recording}>
+                {renderSpectrogram}
+              </RecordingPlayback>
+            ) : (
+              <>
+                {recordingFailed && (
+                  <Text style={[styles.bodyText, styles.recordingError]}>
+                    {"We couldn't load the recording. "}
+                    <Text style={styles.link} onPress={reloadRecording}>
+                      Try again
+                    </Text>
+                  </Text>
+                )}
+                {renderSpectrogram()}
+              </>
+            )}
           </View>
         </Reveal>
 
@@ -794,6 +819,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSecondary,
+  },
+
+  recordingError: {
+    marginBottom: spacing.md,
   },
 
   link: {

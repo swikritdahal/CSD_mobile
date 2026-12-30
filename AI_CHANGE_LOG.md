@@ -1205,6 +1205,16 @@ So a phone on the same Wi-Fi reaches the backend without setting `EXPO_PUBLIC_AP
 
 ---
 
+## Chore: Add the original recording to the API spec
+
+### Files Modified
+
+#### `docs/api-spec.md`
+
+- Added `audio_url` to the analysis detail, and `GET /analyses/{analysis_id}/audio/`, which returns the original recording. The backend has both; the app doesn't use them yet.
+
+---
+
 ## Decisions Made
 
 1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
@@ -1235,4 +1245,103 @@ So a phone on the same Wi-Fi reaches the backend without setting `EXPO_PUBLIC_AP
 
 ---
 
-_Last updated: 2026-12-29_
+## Session: 2026-12-30
+
+### Summary
+
+Added a player to the Analysis screen, to try how it looks and feels. It plays the recording that is still on the phone, or downloads the original for reports opened from History. Also updated the API spec to match the backend.
+
+---
+
+## Feature: Play the recording on the Analysis screen
+
+From user feedback: the report had no way to hear the sound. The player sits right above the spectrogram, and a line moves across the spectrogram while it plays. Without a recording the player is hidden.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/hooks/usePlayback.ts` | Play, pause, and position of a recording. Moved out of `ClipPlayer`, so the spectrogram can follow the same position. |
+| `src/screens/Analysis/RecordingPlayback.tsx` | The player and the spectrogram below it. Separate, so playing doesn't re-render the whole report. |
+
+### Files Modified
+
+#### `src/components/ClipPlayer/index.tsx`, `src/components/RecordingPopup/index.tsx`
+
+- `ClipPlayer` gets its state from the new `playback` prop. The pop-up looks and works as before.
+
+#### `src/components/Spectrogram/index.tsx`
+
+- Added `progress`, which draws the line.
+
+#### `src/screens/Analysis/index.tsx`
+
+- Shows the player if the recording is available. It replaces the duration badge, because it shows the duration too.
+
+#### `src/services/analysis.ts`, `src/screens/Home/index.tsx`
+
+- The recording behind the latest report is kept in memory for the player.
+
+---
+
+## Feature: Play the original recording in reports from History
+
+Connects `GET /analyses/{analysis_id}/audio/`. The recording downloads when the report opens, and the play button shows a spinner until it is ready. If the download fails, the report offers "Try again"; if the server has no recording, the player is hidden.
+
+### Files Created
+
+| File | Purpose |
+| ---- | ------- |
+| `src/hooks/useReportRecording.ts` | Picks the clip still on the phone, or downloads the original. The duration and waveform of a download come from the spectrogram, because the API doesn't send them. |
+
+### Files Modified
+
+#### `src/services/api.ts`
+
+- Added the `read` option, for responses that aren't JSON. Token refresh and timeouts work the same.
+
+#### `src/services/analysis.ts`, `src/services/recordingFile.ts`, `src/services/recordingFile.web.ts`
+
+- Added `downloadRecording`, `saveRecording` and `deleteRecording`. The copy is temporary and is deleted when the report closes.
+
+#### `src/components/ClipPlayer/index.tsx`, `src/hooks/usePlayback.ts`, `src/screens/Analysis/RecordingPlayback.tsx`, `src/screens/Analysis/index.tsx`
+
+- Added the loading state and the failed message.
+
+#### `docs/api-spec.md`
+
+- Marked the audio endpoint as done. Removed the notes about uploads without an owner and `category` always being `null`, which the backend has fixed.
+
+---
+
+## Decisions Made
+
+1. **Fonts load once at the root.** `expo-splash-screen` keeps the native splash visible until `useFonts` resolves.
+2. **The app works without an account.** Nothing sends a guest ID yet.
+3. **Icons come from `lucide-react-native` and `@expo/vector-icons`.**
+4. **Route wrappers are thin.** Each route file only imports and renders the screen component.
+5. **`expo-audio` instead of `react-native-audio-recorder-player`.** It is included in Expo Go, so recording can be tested without a development build.
+6. **The recording animation uses Reanimated.** It updates continuously, so it runs on the UI thread. Existing screens keep React Native's `Animated`.
+7. **Typing animation** implemented via `useTypingAnimation` hook with `setTimeout` loop.
+8. **The loading screen is part of Home, not a route.** The recording stays in Home's state, so it survives a cancel or a failure without being passed between screens.
+9. **API calls use the built-in `fetch()` only.** No HTTP library such as axios.
+10. **The spectrogram takes dB values, not an image or raw audio.** The layout matches librosa's `power_to_db(melspectrogram(...))`, so a backend can send it as plain JSON, and the app controls the colours.
+11. **Requests that expire together share one refresh, and only a `401` from the refresh ends the session.** Each refresh token works once. After a network or server error the tokens are kept.
+12. **Tokens go in SecureStore, not AsyncStorage.** AsyncStorage isn't encrypted, and the refresh token works for 30 days.
+13. **No mock data as a fallback.** A made-up spectrogram or history next to a real diagnosis would mislead people, so the screens say what is missing.
+14. **A report's recording is downloaded, not streamed.** The endpoint needs a token and doesn't support range requests. The app builds the address from the analysis id instead of using `audio_url`, so the token only goes to the configured server.
+
+---
+
+## Known Issues Left
+
+1. **Guests get no spectrogram.** The upload response doesn't include it, and the detail endpoint needs an account.
+2. **The app doesn't poll.** It needs to once the backend moves the analysis to the background.
+3. **A guest's report is gone once it is closed.** Nothing is saved on the phone.
+4. **Not tested on a phone or against the real backend.** The flows, including History playback, ran in Chromium against a stand-in API that follows the spec. The iOS and Android bundles build. The recording level range (-50 to -5 dB) may need tuning on real devices.
+5. **Other backend changes are pending.** See the list at the bottom of `docs/api-spec.md`. "Forgot password?" does nothing until its endpoint exists.
+6. **iOS may keep the tokens after an uninstall**, so a reinstalled app can start signed in.
+
+---
+
+_Last updated: 2026-12-30_

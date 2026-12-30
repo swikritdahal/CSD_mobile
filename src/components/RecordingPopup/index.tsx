@@ -5,6 +5,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import ClipPlayer from "@/src/components/ClipPlayer";
 import type { Recording } from "@/src/hooks/useCarRecorder";
+import { usePlayback } from "@/src/hooks/usePlayback";
 import { colors, fontFamilies, radius, spacing } from "@/src/theme";
 
 interface RecordingPopupProps {
@@ -20,6 +21,8 @@ export default function RecordingPopup({
   onRecordAgain,
   onDiscard,
 }: RecordingPopupProps) {
+  const playback = usePlayback(recording);
+
   return (
     <Modal
       visible
@@ -41,6 +44,7 @@ export default function RecordingPopup({
 
           <ClipPlayer
             recording={recording}
+            playback={playback}
             action={
               <Pressable
                 onPress={onRequestAnalysis}
